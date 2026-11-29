@@ -1487,9 +1487,9 @@ function portalTabbar() {
 function tabbar() {
   const bv = ['import', 'newproj'].includes(S.view) ? 'clients' : S.view === 'task' ? (S.back || {}).view : S.view, cur = bv === 'acct' ? 'billing' : ['client', 'ws', 'workspaces'].includes(bv) ? 'clients' : bv, n = myOpenCount();
   const main = vendorMe() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Projects', 'building'], ['earnings', 'Fees', 'coins'], ['files', 'Files', 'folder']]
-    : isAdmin() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['billing', 'Accounts', 'chart'], ['earnings', 'Fees', 'coins']]
+    : isAdmin() ? [['mytasks', 'My tasks', 'check'], ['calendar', 'Calendar', 'cal'], ['clients', 'Clients', 'building'], ['billing', 'Accounts', 'chart']]
     : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['calendar', 'Calendar', 'cal'], ['earnings', 'Fees', 'coins']];
-  const more = (vendorMe() ? [['help', 'Help', 'help']] : [['calendar', 'Calendar', 'cal'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help'], ['settings', 'Settings', 'cog', 'admin']])
+  const more = (vendorMe() ? [['help', 'Help', 'help']] : [['calendar', 'Calendar', 'cal'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help'], ['settings', 'Settings', 'cog', 'admin']])
     .filter(x => !main.some(m => m[0] === x[0]) && (!x[3] || isAdmin()));
   const inMore = more.some(x => x[0] === cur);
   return (S.moreOpen ? '<div class="tbsheet-bg" data-a="tb-more"></div><div class="tbsheet" role="menu">' + more.map(([k, l, ic]) => '<button class="tbrow" role="menuitem" data-a="nav" data-v="' + k + '" aria-current="' + (cur === k) + '">' + I(ic) + '<span>' + l + '</span>' + I('chev', 'sm') + '</button>').join('') + '<button class="tbrow" data-a="a2hs-open">' + I('download') + '<span>Add to home screen</span>' + I('chev', 'sm') + '</button></div>' : '') +
