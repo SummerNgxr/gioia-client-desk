@@ -74,6 +74,7 @@
   const freeWs = s => !!s && (s.billing === 'general' || s.billing === 'prep');
   /* contracts paid upfront in part (say 50% now, 50% at the end) can open every committed month once the first payment is in */
   const firstPaid = c => { const di = depositInv(c), i1 = c.invoices.find(i => i.m === 1); return !!((di && di.status === 'paid') || (i1 && i1.status === 'paid')); };
+  const monthOpen = (c, m) => { const i = c.invoices.find(z => z.m === m); return !!i && (i.status === 'paid' || covered(c, m) || (!!c.quote.unlockAll && m >= 1 && m <= c.quote.committed && firstPaid(c))); };
   const allOpen = (c, t) => !!c.quote.unlockAll && !t.adhoc && t.m >= 1 && t.m <= c.quote.committed && firstPaid(c);
   const taskOpen = (c, t) => { if (t.svc === 'general') return true; if (t.svc === 'prep') return c.prep === 'open'; if (allOpen(c, t)) return true; const i = t.adhoc ? adhocOf(c, t.adhoc) : inv(c, t.m); return !!i && (i.status === 'paid' || (!t.adhoc && covered(c, t.m))); };
   /* a month fully covered by a paid deposit counts as paid */
@@ -179,5 +180,5 @@
     out.total = [...out.own, ...out.share].reduce((a, x) => a + x.amount, 0); return out;
   }
   const feeBase = (c, s) => !s ? 0 : s.adhoc ? ((adhocOf(c, s.adhoc) || {}).amount || s.price) : s.price;
-  return { depositCut, depBalance, depSecurity, covered, depUse, depLabel, cleanDeposit, depositAmt, depositInv, contractTotal, MONTHS, pad, clone, money, short, ym, mName, due, ql, adhocOf, invLines, invTotal, inv, invLocked, taskOpen, hasAccess, newTask, buildTasks, acceptQuote, statusOptions, stepGate, needsApproval, STATUS, fkey: f => f.drive || (f.url + '|' + f.at), freeWs, shared, invNo, renewals, renewLines, pseudo, monthKey, rnFrom, taskFromDef, discounts, discLabel, discWhen, cleanDiscounts, schedule, findMember, stageMine, feeSvc, feeTasks, feeEarned, feeOwed, feeState, feeBase, taskValue, svcBudget, taskCost, parseSteps, stepsText, toStages, staged, curStage, syncStage, stepKind, normalizeClient };
+  return { monthOpen, depositCut, depBalance, depSecurity, covered, depUse, depLabel, cleanDeposit, depositAmt, depositInv, contractTotal, MONTHS, pad, clone, money, short, ym, mName, due, ql, adhocOf, invLines, invTotal, inv, invLocked, taskOpen, hasAccess, newTask, buildTasks, acceptQuote, statusOptions, stepGate, needsApproval, STATUS, fkey: f => f.drive || (f.url + '|' + f.at), freeWs, shared, invNo, renewals, renewLines, pseudo, monthKey, rnFrom, taskFromDef, discounts, discLabel, discWhen, cleanDiscounts, schedule, findMember, stageMine, feeSvc, feeTasks, feeEarned, feeOwed, feeState, feeBase, taskValue, svcBudget, taskCost, parseSteps, stepsText, toStages, staged, curStage, syncStage, stepKind, normalizeClient };
 });

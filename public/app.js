@@ -146,7 +146,7 @@ function wsList(c) { const all = [...c.extra.filter(s => s.billing === 'prep'), 
 function wsTasks(c, sid, m) { return c.tasks.filter(t => t.svc === sid && t.m === m); }
 function wsMonth(c, s) { return s.adhoc || freeWs(s) ? 0 : s.billing === 'monthly' ? Math.min(S.wm, c.quote.months) : 1; }
 function wsInvoice(c, s, m) { return freeWs(s) ? null : s.adhoc ? adhocOf(c, s.adhoc) : inv(c, m); }
-const wsOpenFor = (c, s, m) => s.billing === 'general' || (s.billing === 'prep' ? c.prep === 'open' : (wsInvoice(c, s, m) || {}).status === 'paid');
+const wsOpenFor = (c, s, m) => s.billing === 'general' || (s.billing === 'prep' ? c.prep === 'open' : s.adhoc ? (wsInvoice(c, s, m) || {}).status === 'paid' : L.monthOpen(c, m));
 function currentMonth(c) { let m = 1; c.invoices.forEach(i => { if (i.status === 'paid') m = Math.max(m, i.m); }); return m; }
 const needsTeam = t => ['changes', 'approved', 'submitted'].includes(t.status);
 const canSee = (c, t) => taskOpen(c, t);
@@ -231,13 +231,13 @@ function remindSummary(r) {
 /* client overview: one line on how the work is going and what unlocks next, instead of repeating the deliverable cards */
 function glanceCard(c) {
   const cur = currentMonth(c), open = c.tasks.filter(t => canSee(c, t)), done = open.filter(t => t.status === 'done').length, pct = open.length ? Math.round(done / open.length * 100) : 0;
-  const next = c.invoices.find(i => i.status !== 'paid' && !invLocked(c, i.m)), months = c.quote.months, paidN = c.invoices.filter(i => i.status === 'paid').length;
+  const next = c.invoices.find(i => !L.monthOpen(c, i.m) && !invLocked(c, i.m)), months = c.quote.months, paidN = c.invoices.filter(i => L.monthOpen(c, i.m)).length;
   return '<div class="card stack" style="gap:10px"><div class="row between"><h2 style="margin:0">At a glance</h2>' + btn(I('layers', 'sm') + 'See deliverables', 'ptab', { t: 'workspaces' }, 'ghost') + '</div>' +
     '<div class="bar"><i style="width:' + pct + '%"></i></div><span class="small"><b>' + done + ' of ' + open.length + '</b> unlocked tasks completed · ' + paidN + ' of ' + months + ' month' + (months === 1 ? '' : 's') + ' unlocked</span>' +
     (next ? '<span class="small muted">' + I('lock', 'sm') + ' Next to unlock: <b>' + esc(mName(c, next.m)) + '</b>, once invoice ' + esc(next.no) + ' (' + money(invTotal(c, next.m)) + ', due ' + esc(due(c, next.m)) + ') is paid. <button class="link" data-a="ptab" data-t="invoices">View invoices</button></span>' : '') + '</div>';
 }
 function monthStrip(c, cur) {
-  return '<span class="mstrip" aria-label="Months of the contract">' + Array.from({ length: c.quote.months }, (_, k) => k + 1).map(x => { const paid = inv(c, x).status === 'paid'; return '<span class="' + (paid ? 'ok' : 'lk') + (x === cur ? ' cur' : '') + '" title="' + MONTHS[ym(c, x).mo] + ' ' + ym(c, x).y + (paid ? ': unlocked' : ': unlocks when its invoice is paid') + '">' + MONTHS[ym(c, x).mo].slice(0, 3) + (paid ? '' : ' 🔒') + '</span>'; }).join('') + '</span>';
+  return '<span class="mstrip" aria-label="Months of the contract">' + Array.from({ length: c.quote.months }, (_, k) => k + 1).map(x => { const paid = L.monthOpen(c, x); return '<span class="' + (paid ? 'ok' : 'lk') + (x === cur ? ' cur' : '') + '" title="' + MONTHS[ym(c, x).mo] + ' ' + ym(c, x).y + (paid ? ': unlocked' : ': unlocks when its invoice is paid') + '">' + MONTHS[ym(c, x).mo].slice(0, 3) + (paid ? '' : ' 🔒') + '</span>'; }).join('') + '</span>';
 }
 /* a deliverable's state, checked in this order: completed, overdue, action required, behind schedule, on track */
 function wsStatus(c, s, m, list) {
@@ -263,7 +263,7 @@ function wsCards(c) {
   const tagOf = s => s.billing === 'prep' ? '' : s.billing === 'general' ? 'Ad-hoc' : s.adhoc ? 'Added service' : 'One-off';
   const prepNotStarted = isAdmin() && c.prep !== 'open' && c.quote.lines.length && c.quote.status !== 'cancelled' ? '<div class="dvrow" style="cursor:default"><span class="dvname"><b>Preparation</b><span class="chip dvtag">Before ' + mName(c, 1) + '</span></span><span class="dvst">' + pill('upcoming', 'Not started') + '</span><span class="row" style="gap:6px;grid-column:span 3;justify-content:flex-end">' + btn(I('plus', 'sm') + 'Start preparation', 'prep-start', { cid: c.id }, 'ghost') + btn(I('list', 'sm') + 'Use a template', 'ptapply-open', { cid: c.id }, 'quiet') + '</span></div>' : '';
   const sec1 = one.length || prepNotStarted ? '<section class="stack" style="gap:4px"><h2 class="dvh">Preparation &amp; One-off</h2><p class="muted small" style="margin:0 0 8px">Set-up and one-off deliverables, not tied to a month.</p><div class="dvlist">' + prepNotStarted + one.map(s => row(s, s.adhoc || freeWs(s) ? 0 : 1, tagOf(s))).join('') + '</div></section>' : '';
-  const strip = months > 1 ? '<div class="dvstrip" role="tablist" aria-label="Month">' + Array.from({ length: months }, (_, k) => k + 1).map(x => { const iv = inv(c, x), lk = !iv || (iv.status !== 'paid' && !L.covered(c, x)), mo = MONTHS[ym(c, x).mo]; return '<button role="tab" data-a="dv-month" data-cid="' + c.id + '" data-m="' + x + '" aria-selected="' + (x === cur) + '" title="' + mo + ' ' + ym(c, x).y + (lk ? ': unlocks when its invoice is paid' : '') + '">' + (x === cur ? mo : mo.slice(0, 3)) + (lk ? ' ' + I('lock', 'sm') : '') + '</button>'; }).join('') + '</div>' : '';
+  const strip = months > 1 ? '<div class="dvstrip" role="tablist" aria-label="Month">' + Array.from({ length: months }, (_, k) => k + 1).map(x => { const iv = inv(c, x), lk = !L.monthOpen(c, x), mo = MONTHS[ym(c, x).mo]; return '<button role="tab" data-a="dv-month" data-cid="' + c.id + '" data-m="' + x + '" aria-selected="' + (x === cur) + '" title="' + mo + ' ' + ym(c, x).y + (lk ? ': unlocks when its invoice is paid' : '') + '">' + (x === cur ? mo : mo.slice(0, 3)) + (lk ? ' ' + I('lock', 'sm') : '') + '</button>'; }).join('') + '</div>' : '';
   const sec2 = rec.length ? '<section class="stack" style="gap:4px"><div class="row between dvhrow" style="align-items:flex-end;gap:16px"><div><h2 class="dvh">Recurring services</h2><p class="muted small" style="margin:0 0 8px">Monthly deliverables. Pick a month to see and manage its tasks.</p></div>' + strip + '</div><div class="dvlist">' + rec.map(s => row(s, cur, '')).join('') + '</div></section>' : '';
   return '<div class="stack" style="gap:30px">' + (sec1 + sec2 || '<div class="card"><p class="muted" style="margin:0">Deliverables appear once the quotation is accepted.</p></div>') + '</div>';
 }
@@ -1080,7 +1080,9 @@ const MANUAL = {
 | Requesting changes | The client must write a comment saying what to change. Approving needs no comment. |
 | Undoing a step | Anyone can undo a step they marked done by mistake, but **must give a reason**. It is recorded and sent to the others involved. |
 | Client approval | The team can't skip it: a task can't be moved past a client step, or marked approved or completed, until the client acts. Admins can still use Done for client when the client approved outside the portal. |
-| Months | Each month unlocks for the client only when that month's invoice is paid. |
+| Months | Each month unlocks for the client only when that month's invoice is paid. For upfront plans (such as 50% now, 50% at the end), set the project's Invoices tab to **All months upfront**: every committed month opens once the first payment is in. |
+| Visits | Only projects with a service ticked **Includes visits** (Service catalogue) get Appointments on their calendar. |
+| Calendar for clients | Clients see posting dates and tasks only for months that are unlocked for them. |
 | Starting work | After the first invoice or deposit is paid, click Start preparation. |
 | Team-only comments | Tick Team only and the client never sees the comment, in the app or by email. |
 | Comments | Admins are told about every comment. Anyone else must be @mentioned. |
@@ -1099,6 +1101,7 @@ const MANUAL = {
 | Tasks | Everything, incl. postpone and reminders | Their tasks and steps | Approve, request changes, send what's asked |
 | Team-only comments | Yes | Yes | Never |
 | Activity timeline | Every task | Their projects | No |
+| Calendar | All clients | Their projects | Their own; confirms proposed visit times |
 | Accounts, P&L, others' fees, expenses | Yes | No | No |
 Add team members on the Team page with their Google email; they get a welcome email. Clients get access through the portal invite on their project.`],
     ['New client: proposal to live project', `1. New project: add the company and the client's Google email.
@@ -1120,6 +1123,13 @@ Add team members on the Team page with their Google email; they get a welcome em
 - **Undo:** beside the last completed step, reason required. Others are told; the person who undid it is not.
 - **Postpone task** (left) moves a monthly task to a later month. **Send reminder** (right) nudges whoever it is waiting on.
 - **Reassigning:** the old and new person are both emailed. You choose whether the fee moves.`],
+    ['Calendar', `One calendar with three layers you switch on and off: **Appointments** (visits), **Publishing** (when content goes live) and **Deadlines** (due dates).
+- **Where:** Calendar in the menu (all clients, filter by client), the Calendar tab on each project, and the client's own Calendar tab.
+- **Posting dates:** on a task, set Goes live and tick every platform it posts on. That puts it on the Publishing layer.
+- **Visits:** tick **Includes visits** on the service in the Service catalogue first. Then Add visit: who is visiting (KOM), outlet, who from Gioia is attending.
+- **Booked or proposed:** Booked goes straight on the calendar. Proposed lets you enter every time the KOM offered; the client is emailed and taps Confirm on one, and the others are removed. You and the attendee are emailed when they confirm. Confirm for the client if they reply outside the portal.
+- **Phones** show an agenda list by day. On a computer, switch between Month and Agenda.
+- **Add to Google Calendar** gives a private read-only link with confirmed visits and posting dates. Make a new link to stop an old one working.`],
     ['Files and comments', `- Attach files on the task they belong to. They're saved in the project's Google Drive folder, and the client sees them there.
 - Files can also go on a deliverable, or on the project in general (Files tab). Links work too: Google Drive, Canva or any web link.
 - Type @ to tag someone. Tick Team only for notes the client must not see.
@@ -1141,7 +1151,9 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 - Team members bill Gioia from Fees & payouts; their invoices arrive in Accounts, Invoices from the team. Approve or Question, then Mark paid after paying.
 - Record a payment pays what's owing without an invoice; fees already invoiced are left out.
 - Project expenses (with receipts) count as costs in the project's P&L.
-- Accounts: pick a month or year. Export to Excel gives finance one workbook with every sheet.`],
+- **Accounts** shows every client with income, expenses and estimated profit. Each client lists its projects; click a project for its services. Below: expenses by category per client, and general business expenses.
+- **General business expenses** (not for any client, such as software or rent): Add expense on that card. They are not counted in client profit.
+- Pick a month or year at the top. Export for finance gives one workbook with every sheet.`],
     ['Records and housekeeping', `- **Task timeline:** steps, files (incl. deleted), comments, assignment and due dates. Latest 5, Show all.
 - **Project Activity tab:** everything on the project. **Accounts, Audit and History:** money changes.
 - **Team, Templates, Service catalogue, Settings:** people, step lists, prices, Terms, reminder time, email and backups.
@@ -1153,6 +1165,7 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 | Undoing a step | You can undo a step you marked done by mistake, but **must give a reason**. Others on the task are told. |
 | Client approval | A task can't be moved past a client step, or completed before the client approves. |
 | Quick changes | Change a task's status, or its current step, straight from the task list. |
+| Posting dates | Set Goes live on a task (date and every platform) so it shows on the content calendar. |
 | Team-only comments | Tick Team only and the client never sees the comment, in the app or by email. |
 | Tagging | Type @ to notify someone. Admins are told about every comment. |
 | Reminders | Each morning after 9am, if you have tasks due tomorrow or overdue, you get one email. |
@@ -1170,6 +1183,10 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 - Step lists can be reused from Templates.
 - **Undo** sits beside the last completed step; a reason is required.
 - **Activity timeline** at the bottom of each task shows steps, files, comments and changes.`],
+    ['Calendar', `- **Calendar** in the menu shows your projects. Switch layers on and off: Appointments (visits), Publishing (posting dates) and Deadlines.
+- **Posting dates:** on a task, set Goes live and tick every platform it posts on.
+- **Visits** appear only on projects with a visit service. Add visit, then choose Booked, or Proposed to send the KOM's offered times for the client to confirm. Faded entries are still waiting for the client.
+- On a phone it shows a list by day. **Add to Google Calendar** puts it next to your own meetings (read-only).`],
     ['Files and comments', `- Attach files on the task they belong to. They're saved in the project's Google Drive and the client sees them on that task.
 - Comment on the task the question is about, so the right person sees it with the work.
 - Tick Team only for anything the client must not see.`],
@@ -2035,7 +2052,8 @@ window.addEventListener('popstate', e => { const st = e.state; if (!st || !st.ap
 const TOURS = {
   portal: [
     ['[data-t="overview"]', 'Start here', 'Anything waiting for you, such as a draft to send or work to approve, shows on your Overview, with a count beside it.'],
-    ['[data-t="workspaces"]', 'Deliverables', 'Deliverables are grouped by service, one set for every month. Each month\'s deliverables unlock once that month\'s invoice is paid.'],
+    ['[data-t="calendar"]', 'Calendar', 'When your content goes live, your due dates, and any visits. If we propose visit times, tap Confirm on the one that suits you. You can also add it to your Google Calendar.'],
+    ['[data-t="workspaces"]', 'Deliverables', 'Deliverables are grouped by service, one set for every month. Each month\'s deliverables unlock once that month\'s invoice is paid, or as set out in your contract.'],
     ['[data-t="tasks"]', 'Tasks', 'Every task and where it stands. Open one to review, approve, ask for changes, comment or upload files.'],
     ['[data-t="files"]', 'Files', 'Everything shared between you and Gioia, sorted into folders.'],
     ['[data-t="invoices"]', 'Invoices', 'Your invoices with our bank and PayNow details, and your deposit if you have one.'],
@@ -2047,6 +2065,7 @@ const TOURS = {
   team: [
     ['[data-v="mytasks"]', 'My tasks', 'Everything assigned to you across all projects, with due dates. Start here each day. The number shows what is waiting on you.'],
     ['[data-v="clients"]', 'Clients', 'The projects you are working on. Open one to see its deliverables, tasks and files.'],
+    ['[data-v="calendar"]', 'Calendar', 'Posting dates, deadlines and visits across your projects. Set a task\'s Goes live date to put it here. You can add it to your Google Calendar too.'],
     ['[data-v="earnings"]', 'Fees & payouts', 'Your fees for each task or month, what you have earned, and where you send Gioia your invoice to get paid.'],
     ['[data-v="files"]', 'Files', 'Files for your projects, sorted into folders.'],
     ['[data-v="templates"]', 'Templates', 'Saved step lists for work that passes back and forth with the client, such as articles, and ready-made preparation task lists.'],
@@ -2066,6 +2085,7 @@ const TOURS = {
     ['#tk-head', 'This task', 'The client, project, who it is with and the due date. Click the status pill to change where it stands.'],
     ['#tk-steps', 'Steps', 'Work that passes back and forth with the client follows these steps. The current step shows who it is with; when you finish yours, it moves on.'],
     ['#tk-desc', 'Description', 'What was done and what the client should check. The client sees this.'],
+    ['.postcell', 'Goes live', 'When this content is posted, and on which platforms. It puts the task on the content calendar.'],
     ['#tk-files', 'Files', 'Attach drafts and finished work here. They are saved in the project\'s Google Drive folder.'],
     ['#tk-comments', 'Comments', 'Talk to the client and the team here. Tick Team only to keep a note internal.'],
     ['#tk-main', 'Move it on', 'This button takes the next step, such as submitting for client review or marking it completed. Completing your work is also what earns your fee.']
@@ -2078,7 +2098,7 @@ const TOURS = {
     ['#tk-main', 'Your decision', 'Approve the work, or request changes with a comment saying what to change. Each piece includes 2 rounds of changes.']
   ],
   cinv: [
-    ['.invtbl', 'Your invoices', 'One for each month of your contract. Each month\'s deliverables unlock as soon as its invoice is paid.'],
+    ['.invtbl', 'Your invoices', 'One for each month of your contract. Each month\'s deliverables unlock as soon as its invoice is paid, unless your contract opens them all upfront.'],
     ['.invtbl .ist', 'Status', 'Sent means it is ready for payment. Pending invoices are for later months and are sent nearer the time. Paid invoices show the date and how they were paid.'],
     ['.invtbl .iact .btn', 'View and pay', 'Open the invoice to see our bank details and a PayNow QR code. You can also save it as a PDF.'],
     ['.depcard', 'Your deposit', 'If your proposal has a deposit, it shows here, with how it has been used.']
