@@ -72,7 +72,10 @@
   const inv = (c, m) => c.invoices.find(i => i.m === m);
   const invLocked = (c, m) => m > c.quote.committed && !c.quote.renewed;
   const freeWs = s => !!s && (s.billing === 'general' || s.billing === 'prep');
-  const taskOpen = (c, t) => { if (t.svc === 'general') return true; if (t.svc === 'prep') return c.prep === 'open'; const i = t.adhoc ? adhocOf(c, t.adhoc) : inv(c, t.m); return !!i && (i.status === 'paid' || (!t.adhoc && covered(c, t.m))); };
+  /* contracts paid upfront in part (say 50% now, 50% at the end) can open every committed month once the first payment is in */
+  const firstPaid = c => { const di = depositInv(c), i1 = c.invoices.find(i => i.m === 1); return !!((di && di.status === 'paid') || (i1 && i1.status === 'paid')); };
+  const allOpen = (c, t) => !!c.quote.unlockAll && !t.adhoc && t.m >= 1 && t.m <= c.quote.committed && firstPaid(c);
+  const taskOpen = (c, t) => { if (t.svc === 'general') return true; if (t.svc === 'prep') return c.prep === 'open'; if (allOpen(c, t)) return true; const i = t.adhoc ? adhocOf(c, t.adhoc) : inv(c, t.m); return !!i && (i.status === 'paid' || (!t.adhoc && covered(c, t.m))); };
   /* a month fully covered by a paid deposit counts as paid */
   const covered = (c, m) => { const di = depositInv(c); return !!di && di.status === 'paid' && depositCut(c, m) > 0 && invTotal(c, m) <= 0; };
   /* a quotation the client can see in the portal before any work opens */

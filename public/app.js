@@ -388,7 +388,8 @@ function depositCard(c, readonly) {
 function invoicesTab(c, readonly) {
   if (!c.invoices.length) return '<div class="lockbox">Invoices are created when the quotation is marked as accepted.</div>';
   const q = c.quote;
-  return depositCard(c, readonly) + (q.months > q.committed && !q.renewed ? '<div class="card row between"><span>Months ' + (q.committed + 1) + ' to ' + q.months + ' go ahead only when both parties confirm the renewal.</span>' + (readonly ? '' : btn('Confirm renewal', 'renew', { cid: c.id }, 'ghost')) + '</div>' : '') + invoiceRows(rowsFor(c, false), readonly) +
+  const unlock = readonly || q.status !== 'accepted' ? '' : '<div class="card row between" style="gap:14px"><span><b>When the client\'s work opens</b><br><span class="small muted">' + (q.unlockAll ? 'All ' + q.committed + ' months open as soon as the first payment is in. Use this for upfront payment plans, such as 50% now and 50% at the end.' : 'Each month opens when its invoice is paid.') + '</span></span><div class="seg" style="flex:none"><button data-a="q-unlock" data-v="0" aria-pressed="' + !q.unlockAll + '">Month by month</button><button data-a="q-unlock" data-v="1" aria-pressed="' + !!q.unlockAll + '">All months upfront</button></div></div>';
+  return depositCard(c, readonly) + unlock + (q.months > q.committed && !q.renewed ? '<div class="card row between"><span>Months ' + (q.committed + 1) + ' to ' + q.months + ' go ahead only when both parties confirm the renewal.</span>' + (readonly ? '' : btn('Confirm renewal', 'renew', { cid: c.id }, 'ghost')) + '</div>' : '') + invoiceRows(rowsFor(c, false), readonly) +
     (readonly ? '' : '<div class="card stack"><h2>Ad hoc invoice</h2><p class="small muted" style="margin:0">For a service added along the way. A catalogue service also unlocks its deliverable once this invoice is paid.</p><div class="grid g4" style="align-items:end"><div class="field"><label for="ah-svc">Service</label><select id="ah-svc"><option value="">Custom item (no deliverable)</option>' + S.catalogue.map(s => '<option value="' + s.id + '">' + esc(s.name) + ' · ' + money(s.price) + '</option>').join('') + '</select></div>' + field('ah-name', 'Description (custom item)', '') + field('ah-amt', 'Amount ($)', '', 'number') + btn('Create invoice', 'ah-create', { cid: c.id }, 'ghost') + '</div></div>');
 }
 function folderBlock(c, f, list) {
@@ -2540,6 +2541,7 @@ const ACT = {
   'bexp-new'() { S.modal = { kind: 'exp', biz: true }; },
   'bexp-edit'(d) { S.modal = { kind: 'exp', biz: true, id: d.id }; },
   async 'bexp-del'(d) { const r = await api('bexp-del', { id: d.id }, { msg: 'Expense removed.' }); if (r) S.modal = null; },
+  async 'q-unlock'(d) { await api('q-unlock', { all: d.v === '1' }, { msg: d.v === '1' ? 'All committed months are open once the first payment is in.' : 'Months open as each invoice is paid.' }); },
   'cal-m'(d) { S.calM = +d.n ? calShift(calMonth(), +d.n) : TODAY.slice(0, 7); },
   'cal-mode'(d) { S.calMode = d.m; },
   'ev-new'(d) { if (S.role === 'client') return 'skip'; const ok = S.clients.filter(c => c.hasVisits && (!S.calC || c.aid === S.calC)); if (!ok.length) { toast('No project has a service with visits. Tick "Includes visits" on the service in the Service catalogue.'); return 'skip'; } const cid = d.cid || (ok.some(c => c.id === S.cid) && S.view === 'client' && S.cid) || ok[0].id; S.modal = { kind: 'ev', cid, fixed: !!d.cid, date: d.date || '' }; },
