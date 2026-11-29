@@ -28,6 +28,7 @@
     // Yu Cheng: a 9-step article workflow in November
     const art = yc.tasks.find(t => t.svc === 'articles' && t.m === 1 && /Article 1: draft/.test(t.title));
     await run(A, 't-steps-set', { id: art.id, steps: ['Client: Write the original content in Chinese', 'Jo: Translate and develop the English article', 'Jo: Optimise for SEO, GEO and AEO', 'Client reviews: Review the English draft', 'Shi Han: Final edits and headlines', 'Client approves: Approve the final article', 'Jo: Design the article images', 'Jo: Upload to the website', 'Shi Han: Share the link with the client'].join('\n') }, yc.id);
+    await run(A, 't-stage-set', { id: art.id, stage: 1, behalf: true }, yc.id);
     await run(A, 't-stage-set', { id: art.id, stage: 2 }, yc.id);
     await run(A, 'tpl-save', { name: 'Bilingual article', steps: ['Client: Write the original content in Chinese', 'Jo: Translate and develop the English article', 'Jo: Optimise for SEO, GEO and AEO', 'Client reviews: Review the English draft', 'Shi Han: Final edits and headlines', 'Client approves: Approve the final article', 'Jo: Design the article images', 'Jo: Upload to the website', 'Shi Han: Share the link with the client'].join('\n') });
     await run(A, 'tpl-save', { name: 'Social post with approval', steps: 'Team: Draft caption and design\nClient approves: Approve the post\nTeam: Schedule and publish' });
@@ -46,10 +47,16 @@
     // progress on other November tasks
     const nov = (svc, n) => yc.tasks.filter(t => t.svc === svc && t.m === 1)[n];
     for (const [svc, n, who] of [['social', 0, 'Jo'], ['social', 1, 'Jo'], ['social', 4, 'Jo'], ['social', 5, 'Jo'], ['ads', 0, 'Shi Han'], ['ads', 1, 'Shi Han'], ['ads', 2, 'Shi Han'], ['ads', 3, 'Shi Han'], ['web', 1, 'Shi Han'], ['web', 2, 'Jo']]) await run(A, 't-assign', { id: nov(svc, n).id, assignee: id(who) }, yc.id);
-    for (const [svc, n] of [['social', 0], ['social', 1], ['ads', 0], ['ads', 1], ['web', 0]]) await run(A, 't-done', { id: nov(svc, n).id }, yc.id);
+    for (const [svc, n] of [['social', 0], ['social', 1], ['ads', 0], ['ads', 1], ['web', 0]]) { await run(A, 't-approve-set', { id: nov(svc, n).id, on: false }, yc.id).catch(() => {}); await run(A, 't-done', { id: nov(svc, n).id }, yc.id); }
     await run(A, 't-due', { id: nov('social', 4).id, due: '2026-11-21' }, yc.id);
     await run(A, 't-submit', { id: nov('web', 1).id }, yc.id);
     await run(A, 'i-sent', { m: 2 }, yc.id);
+    // calendar: posting dates for the social posts, a booked visit and three proposed times for the client to confirm
+    const soc = m => yc.tasks.filter(t => t.svc === 'social' && t.m === m), pfs = ['Instagram', 'Facebook', 'Instagram', 'Xiaohongshu', 'Instagram', 'Facebook', 'Instagram', 'Facebook'];
+    for (const [i, t] of soc(1).entries()) await run(A, 't-post', { id: t.id, date: '2026-11-' + String(4 + i * 3).padStart(2, '0'), platform: pfs[i % 8] }, yc.id);
+    for (const [i, t] of soc(2).entries()) await run(A, 't-post', { id: t.id, date: '2026-12-' + String(2 + i * 3).padStart(2, '0'), platform: pfs[i % 8] }, yc.id);
+    await run(A, 'ev-save', { kom: 'Ryan Tan (@ryaneats)', outlet: 'Tampines Mall', attendee: id('Jo'), status: 'confirmed', slots: [{ date: '2026-12-04', time: '11:00' }], note: 'Reel for the December promotion' }, yc.id);
+    await run(A, 'ev-save', { kom: 'Mabel Chua (@mabelchua)', outlet: 'Jewel Changi', attendee: id('Jo'), status: 'proposed', slots: [{ date: '2026-12-09', time: '14:00' }, { date: '2026-12-11', time: '11:00' }, { date: '2026-12-12', time: '16:30' }], note: 'Mabel offered these times. Please confirm the one that suits the outlet.' }, yc.id);
     // fees: per task, per step, monthly (all and pro-rata), one-off item
     await run(A, 'fee-save', { fee: { kind: 'month', member: id('Jo'), cid: yc.id, svc: 'social', m: 1, rule: 'prorata', amount: 200, note: '8 posts' } });
     await run(A, 'fee-save', { fee: { kind: 'month', member: id('Shi Han'), cid: yc.id, svc: 'ads', m: 1, rule: 'all', type: 'pct', pct: 30, note: 'Ads management' } });
@@ -64,7 +71,7 @@
     await run(A, 't-assign', { id: nov('social', 3).id, assignee: id('Ken') }, yc.id);
     await run(A, 'fee-save', { fee: { kind: 'task', member: id('Ken'), cid: yc.id, taskId: nov('social', 2).id, amount: 180, note: 'Product shoot' } });
     await run(A, 'fee-save', { fee: { kind: 'task', member: id('Ken'), cid: yc.id, taskId: nov('social', 3).id, amount: 180, note: 'Product shoot' } });
-    await run(A, 't-done', { id: nov('social', 2).id }, yc.id);
+    await run(A, 't-approve-set', { id: nov('social', 2).id, on: false }, yc.id).catch(() => {}); await run(A, 't-done', { id: nov('social', 2).id }, yc.id);
     s = await st(A);
     await run(A, 'payout-create', { member: id('Ken'), date: '2026-11-18', note: 'PayNow', invoiceNo: 'KTS-0412', invoiceDate: '2026-11-16' });
     await run(A, 'fee-save', { fee: { kind: 'item', member: id('PrintPro'), cid: yc.id, item: 'Printed brochures (500)', amount: 220 } });

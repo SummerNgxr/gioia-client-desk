@@ -90,6 +90,10 @@ app.get('/api/task-log', async (req, res) => {
   try { res.json(await Core.taskLog(req.session.email, req.query.cid, req.query.tid)); }
   catch (e) { if (e instanceof Core.Refuse) return res.status(403).json({ error: e.message }); console.error(e); res.status(500).json({ error: 'Could not load the activity.' }); }
 });
+app.get('/cal/:tok.ics', async (req, res) => {
+  try { const body = await Core.calFeed(req.params.tok); res.set({ 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-cache' }); res.send(body); }
+  catch (e) { if (e instanceof Core.Refuse) return res.status(404).send(e.message); console.error('cal', e); res.status(500).send('The calendar could not be loaded.'); }
+});
 app.get('/api/state', async (req, res) => {
   try {
     const cl = await pool.connect();

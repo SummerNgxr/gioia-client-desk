@@ -428,9 +428,9 @@ function feedHtml(list) {
   return '<div class="stack" style="gap:0">' + list.map(e => '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start;flex-wrap:nowrap">' + feedAv(e) + '<div style="flex:1"><div style="' + (unreadFor(e, v) ? 'font-weight:600' : '') + '"><b>' + esc(feedWho(e)) + '</b> ' + esc(e.text) + '</div><span class="small muted">' + fmtAt(e.at) + (e.priv ? (isAdmin() ? ' · only ' + esc((member(e.priv) || {}).name || '') + ' and admins' : ' · only you') : e.internal ? ' · team only' : '') + '</span></div></div>').join('') + '</div>';
 }
 function clientPage(c) {
-  let tabs = [['overview', 'Overview'], ['work', 'Deliverables'], ['files', 'Files'], ['activity', 'Activity'], ['quote', 'Quotation'], ['invoices', 'Invoices']];
+  let tabs = [['overview', 'Overview'], ['work', 'Deliverables'], ['cal', 'Calendar'], ['files', 'Files'], ['activity', 'Activity'], ['quote', 'Quotation'], ['invoices', 'Invoices']];
   if (!isAdmin()) { tabs = tabs.filter(t => !['quote', 'invoices'].includes(t[0])); if (['quote', 'invoices'].includes(S.ctab)) S.ctab = 'overview'; }
-  const body = { overview: overviewTab, work: wsCards, files: filesTab, activity: c => trashHtml(c) + '<div class="card">' + feedHtml(S.feed.filter(e => e.cid === c.id && canRead(e, viewer()))) + '</div>', quote: quoteTab, invoices: c => invoicesTab(c, false) }[S.ctab](c);
+  const body = { overview: overviewTab, work: wsCards, cal: c => calendarHtml('project', c), files: filesTab, activity: c => trashHtml(c) + '<div class="card">' + feedHtml(S.feed.filter(e => e.cid === c.id && canRead(e, viewer()))) + '</div>', quote: quoteTab, invoices: c => invoicesTab(c, false) }[S.ctab](c);
   return '<div class="row between"><div class="crumbs"><button data-a="nav" data-v="clients">Clients</button>' + I('chev', 'sm') + '<b>' + esc(c.company) + '</b></div></div>' + clientHeader(c, tabs, S.ctab, 'ctab') + body;
 }
 
@@ -747,6 +747,103 @@ function billingPage() {
   const qt = (ic, l, sub2, s) => '<button class="qtile" data-a="asub" data-s="' + s + '">' + I(ic) + '<span><b>' + l + '</b><span class="small muted">' + sub2 + '</span></span>' + I('chev', 'sm') + '</button>';
   const quick = '<div class="grid g3">' + qt('building', 'Client projects', S.clients.length + ' project' + (S.clients.length === 1 ? '' : 's') + ', profit for each', 'projects') + qt('doc', 'Invoices & payments', unpaid + ' unpaid invoice' + (unpaid === 1 ? '' : 's'), 'invoices') + qt('coins', 'Team & vendor fees', sm(owing) + ' owing now', 'fees') + qt('send', 'Team invoices', toReview ? toReview + ' to review or pay' : 'Nothing to review', 'teaminv') + qt('clock', 'Payment history', S.payouts.length + ' payment' + (S.payouts.length === 1 ? '' : 's') + ' to the team', 'history') + qt('receipt', 'Deposits', sm(dep.sec + dep.adv) + ' held at ' + endName(p), 'deposits') + qt('refresh', 'Change history', 'Who changed financial records, and when', 'audit') + qt('download', 'Export for finance', 'Excel workbook for ' + perName(p), 'export') + '</div>';
   return '<div class="row between" style="align-items:flex-end"><div><h1>Accounts</h1><p class="muted" style="margin:4px 0 0">Income and expenses by client.</p></div><div class="row">' + perPicker(false) + btn(I('download', 'sm') + 'Export for finance', 'acc-xlsx', {}, 'ghost') + btn(I('doc', 'sm') + 'New invoice', 'inv-new') + '</div></div>' + clientsCard(p) + catCard(p) + bizCard(p) + '<p class="small muted" style="margin:-6px 0 0">Client profit excludes unassigned business expenses.</p>' + quick;
+}
+/* ---------- Calendar: visits, publishing and deadlines on one surface, as layers ----------
+   visits (KOM appointments) live on the project as c.events; publishing is a task's go-live date (t.post); deadlines are due dates */
+const CAL_L = [['appt', 'Appointments'], ['pub', 'Publishing'], ['due', 'Deadlines']];
+const PLATFORMS = ['Instagram', 'Facebook', 'TikTok', 'Xiaohongshu', 'YouTube', 'LinkedIn', 'Website', 'Google', 'Other'];
+const calNarrow = () => window.innerWidth < 820;
+function calLayers() { if (!S.calL) S.calL = { appt: true, pub: true, due: false }; return S.calL; }
+function calMonth() { if (!S.calM) S.calM = TODAY.slice(0, 7); return S.calM; }
+const calShift = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const hm = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? 'am' : 'pm'); };
+function calEvents(cs) {
+  const cl = S.role === 'client', L0 = calLayers(), out = [];
+  cs.forEach(c => {
+    if (L0.appt) (c.events || []).forEach(e => out.push({ layer: 'appt', date: e.date, time: e.time || '', title: e.kom, label: e.outlet, c, ev: e, ghost: e.status === 'proposed' }));
+    c.tasks.forEach(t => { if (cl && !canSee(c, t)) return;
+      if (L0.pub && t.post && t.post.date) out.push({ layer: 'pub', date: t.post.date, time: '', title: t.title, label: t.post.platform, c, t, done: t.status === 'done' });
+      if (L0.due && t.due && t.status !== 'done' && !(cl && t.owner !== 'client' && !needsClient(t))) out.push({ layer: 'due', date: t.due, time: '', title: t.title, label: short(ql(c, t.svc)), c, t, late: t.due < TODAY }); });
+  });
+  return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99') || a.layer.localeCompare(b.layer));
+}
+function calChip(e, multi, big) {
+  const d = e.ev ? { a: 'ev-open', id: e.ev.id, cid: e.c.id } : { a: 'task', id: e.t.id, cid: e.c.id }, cl = S.role === 'client';
+  const who = multi ? '<span class="calco">' + esc(e.c.company) + '</span>' : '', lab = e.label || (e.ghost && !big) ? '<span class="callab">' + (e.ghost && !big ? '<i>Proposed</i>' + (e.label ? ' · ' : '') : '') + esc(e.label || '') + '</span>' : '';
+  const confirm = e.ghost && cl ? '<span class="calcf" role="button" data-a="ev-confirm" data-id="' + e.ev.id + '" data-cid="' + e.c.id + '">Confirm</span>' : '';
+  return '<button class="calchip ' + e.layer + (e.ghost ? ' ghost' : '') + (e.done ? ' done' : '') + (e.late ? ' late' : '') + (big ? ' big' : '') + '" data-a="' + d.a + '" data-id="' + esc(d.id) + '" data-cid="' + d.cid + '" title="' + esc((e.time ? hm(e.time) + ' ' : '') + e.title + (e.label ? ' · ' + e.label : '') + (e.ghost ? ' · proposed, to confirm' : '')) + '">' +
+    '<span class="calt">' + (e.time ? '<b>' + hm(e.time) + '</b> ' : '') + (e.ghost && big ? '<i>Proposed</i> ' : '') + esc(e.title) + '</span>' + (big ? '<span class="calmeta">' + who + lab + (e.layer === 'appt' && e.ev.attendee && member(e.ev.attendee) ? '<span class="callab">' + I('user', 'sm') + esc(member(e.ev.attendee).name.split(' ')[0]) + '</span>' : '') + (e.layer === 'due' ? '<span class="callab">Due</span>' : e.layer === 'pub' ? '<span class="callab">' + (e.done ? 'Ready' : 'Goes live') + '</span>' : '') + '</span>' : lab) + confirm + '</button>';
+}
+/* scope: 'all' (sidebar, every client), 'project' (one project), 'client' (the client's own projects) */
+function calendarHtml(scope, c0) {
+  const cl = S.role === 'client', staffer = !cl, accts = [...new Map(S.clients.map(c => [c.aid, c.company])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  if (scope === 'all' && S.calC && !accts.some(([a]) => a === S.calC)) S.calC = '';
+  const cs = scope === 'project' ? [c0] : scope === 'all' && S.calC ? S.clients.filter(c => c.aid === S.calC) : S.clients;
+  const multi = scope === 'all' && !S.calC, ym = calMonth(), L0 = calLayers(), agenda = calNarrow() || S.calMode === 'agenda';
+  const evs = calEvents(cs), inM = evs.filter(e => e.date.startsWith(ym));
+  const [y, m] = ym.split('-').map(Number), first = new Date(y, m - 1, 1), title = MONTHS[m - 1] + ' ' + y;
+  const layers = '<div class="callayers">' + CAL_L.map(([k, l]) => '<label class="cally ' + k + '"><input type="checkbox" data-callay="' + k + '"' + (L0[k] ? ' checked' : '') + '><span class="dot"></span>' + l + '</label>').join('') + '</div>';
+  const nav = '<div class="row calnav" style="gap:6px;flex-wrap:nowrap"><button class="iconbtn" data-a="cal-m" data-n="-1" aria-label="Previous month">' + I('back', 'sm') + '</button><b class="calttl">' + title + '</b><button class="iconbtn" data-a="cal-m" data-n="1" aria-label="Next month">' + I('chev', 'sm') + '</button>' + (ym !== TODAY.slice(0, 7) ? '<button class="link small" data-a="cal-m" data-n="0">Today</button>' : '') + '</div>';
+  const modes = calNarrow() ? '' : '<div class="seg pseg"><button data-a="cal-mode" data-m="month" aria-pressed="' + !agenda + '">Month</button><button data-a="cal-mode" data-m="agenda" aria-pressed="' + agenda + '">Agenda</button></div>';
+  const pick = scope === 'all' ? '<select data-calc="1" aria-label="Client" style="width:auto"><option value="">All clients</option>' + accts.map(([a, n]) => '<option value="' + esc(a) + '"' + (a === S.calC ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' : '';
+  const add = staffer ? btn(I('plus', 'sm') + 'Add visit', 'ev-new', scope === 'project' ? { cid: c0.id } : {}, 'ghost') : '';
+  const sub = '<button class="link small row" style="gap:6px" data-a="cal-sub">' + I('cal', 'sm') + 'Add to Google Calendar</button>';
+  // the confirmation queue: proposed times waiting for the client, from any month
+  const waiting = cs.flatMap(c => (c.events || []).filter(e => e.status === 'proposed' && e.date >= TODAY).map(e => ({ c, e })));
+  const groups = [...new Map(waiting.map(w => [w.e.gid || w.e.id, waiting.filter(z => (z.e.gid || z.e.id) === (w.e.gid || w.e.id))])).values()];
+  const queue = groups.length ? '<div class="card stack calq"><div class="row between"><h3 style="margin:0">' + (cl ? 'Please confirm a time' : 'Waiting for the client to confirm') + '</h3><span class="small muted">' + groups.length + ' visit' + (groups.length === 1 ? '' : 's') + '</span></div>' + groups.map(g => { const e = g[0].e;
+    return '<div class="calqg"><div><b>' + esc(e.kom) + '</b>' + (e.outlet ? ' <span class="muted">· ' + esc(e.outlet) + '</span>' : '') + (multi || (cl && S.clients.length > 1) ? ' <span class="small muted">· ' + esc(g[0].c.company + (cl ? ' · ' + pname(g[0].c) : '')) + '</span>' : '') + '</div><div class="row" style="gap:8px">' + g.map(({ c, e: z }) => cl ? '<button class="calslot" data-a="ev-confirm" data-id="' + z.id + '" data-cid="' + c.id + '">' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') + '<span>Confirm</span></button>' : '<button class="calslot st" data-a="ev-open" data-id="' + z.id + '" data-cid="' + c.id + '">' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') + '</button>').join('') + '</div></div>'; }).join('') + '</div>' : '';
+  let body;
+  if (agenda) {
+    const days = [...new Set(inM.map(e => e.date))];
+    body = '<div class="calag">' + (days.map(d => { const dt = new Date(d + 'T00:00');
+      return '<div class="calday' + (d === TODAY ? ' today' : d < TODAY ? ' past' : '') + '"><div class="caldh"><b>' + dt.getDate() + '</b><span>' + dt.toLocaleDateString('en-GB', { weekday: 'short' }) + (d === TODAY ? ' · Today' : '') + '</span></div><div class="stack" style="gap:6px;flex:1;min-width:0">' + inM.filter(e => e.date === d).map(e => calChip(e, multi, true)).join('') + '</div></div>'; }).join('') || '<p class="muted" style="margin:0;padding:18px">Nothing on the calendar in ' + title + '.' + (!L0.appt || !L0.pub || !L0.due ? ' Turn on more layers above to see more.' : '') + '</p>') + '</div>';
+  } else {
+    const lead = (first.getDay() + 6) % 7, n = new Date(y, m, 0).getDate(), cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<div class="calc out"></div>');
+    for (let d = 1; d <= n; d++) { const iso = ym + '-' + String(d).padStart(2, '0'), es = inM.filter(e => e.date === iso);
+      cells.push('<div class="calc' + (iso === TODAY ? ' today' : iso < TODAY ? ' past' : '') + '"' + (staffer ? ' data-a="ev-new" data-date="' + iso + '"' + (scope === 'project' ? ' data-cid="' + c0.id + '"' : '') : '') + '><span class="cald">' + d + '</span>' + es.map(e => calChip(e, multi)).join('') + '</div>'); }
+    while (cells.length % 7) cells.push('<div class="calc out"></div>');
+    body = '<div class="calgrid"><div class="calwk">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => '<span>' + w + '</span>').join('') + '</div><div class="calcells">' + cells.join('') + '</div></div>';
+  }
+  return '<div class="stack calwrap" style="gap:14px"><div class="row between caltop">' + nav + '<div class="row" style="gap:10px">' + pick + modes + add + '</div></div><div class="row between" style="gap:10px">' + layers + sub + '</div>' + queue + body + '</div>';
+}
+function calendarPage() { return '<div class="row between"><div><h1>Calendar</h1><p class="muted" style="margin:4px 0 0">Visits, publishing dates and deadlines across ' + (isAdmin() ? 'all clients' : 'your projects') + '.</p></div></div>' + calendarHtml('all'); }
+/* a visit: staff add or edit it; the client sees the details and confirms a proposed time */
+function evModal(M) {
+  const cl = S.role === 'client', c = S.clients.find(x => x.id === M.cid), e = M.id && c ? (c.events || []).find(z => z.id === M.id) : null;
+  const x = (ic, l, v) => v ? '<div class="exd"><span class="row" style="gap:10px">' + I(ic, 'sm') + l + '</span><span>' + v + '</span></div>' : '';
+  if (cl || (e && M.view)) { if (!e) return '';
+    const sibs = e.gid ? c.events.filter(z => z.gid === e.gid && z.id !== e.id) : [], m = member(e.attendee);
+    return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:480px"><div class="row between"><h2>' + esc(e.kom) + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:4px">' +
+      (e.status === 'proposed' ? '<span class="pill gold" style="align-self:flex-start">Proposed · please confirm</span>' : '<span class="pill ok" style="align-self:flex-start">' + I('tick', 'sm') + 'Confirmed</span>') + x('cal', 'When', dlong(e.date) + (e.time ? ', ' + hm(e.time) : '')) + x('building', 'Outlet', esc(e.outlet)) + x('user', 'From Gioia', m ? esc(m.name) : '') + x('doc', 'Project', esc(c.company + ' · ' + pname(c))) + (e.note ? '<p style="margin:10px 0 0;white-space:pre-wrap">' + esc(e.note) + '</p>' : '') + '</div>' +
+      (e.status === 'proposed' ? '<div class="row" style="gap:8px">' + btn(I('tick', 'sm') + 'Confirm this time', 'ev-confirm', { id: e.id, cid: c.id }) + btn('Close', 'close-modal', {}, 'quiet') + '</div>' + (sibs.length ? '<p class="small muted" style="margin:0">Other times offered: ' + sibs.map(z => dshort(z.date) + (z.time ? ' ' + hm(z.time) : '')).join(', ') + '. Confirming this one removes the others.</p>' : '') : '') + '</div></div>';
+  }
+  const cs = S.clients.filter(z => z.quote.status === 'accepted' || z.id === M.cid), slots = M.slots || (M.slots = e ? [{ date: e.date, time: e.time }] : [{ date: M.date || '', time: '' }]), prop = M.status ? M.status === 'proposed' : e ? e.status === 'proposed' : false;
+  const v = k => esc(e ? e[k] || '' : '');
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:560px"><div class="row between"><h2>' + (e ? 'Edit visit' : 'Add a visit') + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
+    (e || M.fixed ? '<p class="small muted" style="margin:0">' + esc(c.company + ' · ' + pname(c)) + '</p>' : '<div class="field"><label for="ev-cid">Client and project <span class="req">*</span></label><select id="ev-cid">' + cs.map(z => '<option value="' + z.id + '"' + (z.id === M.cid ? ' selected' : '') + '>' + esc(z.company + ' · ' + pname(z)) + '</option>').join('') + '</select></div>') +
+    '<div class="meta">' + field('ev-kom', 'Who is visiting (KOM)', e ? e.kom : M.kom || '', 'text', true) + field('ev-outlet', 'Outlet', e ? e.outlet : M.outlet || '') + '</div>' +
+    '<div class="field"><label for="ev-att">From Gioia (attending)</label><select id="ev-att"><option value="">Nobody yet</option>' + teamOpts(e ? e.attendee : M.att || '') + '</select></div>' +
+    '<div class="field"><span class="lab">Status</span><div class="seg"><button data-a="ev-st" data-s="confirmed" aria-pressed="' + !prop + '">Booked</button><button data-a="ev-st" data-s="proposed" aria-pressed="' + prop + '">Proposed, client confirms</button></div></div>' +
+    '<div class="stack" style="gap:8px"><span class="lab small">' + (prop && !e ? 'Times offered (the client confirms one)' : 'Date and time') + '</span>' + slots.map((z, i) => '<div class="row" style="gap:8px;flex-wrap:nowrap"><input type="date" id="ev-d' + i + '" value="' + esc(z.date) + '" aria-label="Date"><input type="time" id="ev-t' + i + '" value="' + esc(z.time) + '" aria-label="Time" style="width:130px">' + (slots.length > 1 ? '<button class="iconbtn" data-a="ev-slot-del" data-i="' + i + '" aria-label="Remove this time">' + I('x', 'sm') + '</button>' : '') + '</div>').join('') + (prop && !e ? '<button class="link small row" style="gap:6px;align-self:flex-start" data-a="ev-slot-add">' + I('plus', 'sm') + 'Add another time</button>' : '') + '</div>' +
+    field('ev-note', 'Note (the client sees this)', e ? e.note : M.note || '', 'area') +
+    '<div class="row">' + btn(e ? 'Save' : prop ? 'Send to the client' : 'Add to calendar', 'ev-save') + (e && e.status === 'proposed' ? btn('Confirm for the client', 'ev-confirm', { id: e.id, cid: c.id }, 'quiet') : '') + (e ? btn('Delete', 'ev-del', { id: e.id, cid: c.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
+}
+function evSync() { const M = S.modal, v = id => { const el = document.getElementById(id); return el ? el.value : null; };
+  if (v('ev-cid') !== null) M.cid = v('ev-cid'); ['kom', 'outlet', 'note'].forEach(k => { if (v('ev-' + k) !== null) M[k] = v('ev-' + k); }); if (v('ev-att') !== null) M.att = v('ev-att');
+  (M.slots || []).forEach((z, i) => { if (v('ev-d' + i) !== null) z.date = v('ev-d' + i); if (v('ev-t' + i) !== null) z.time = v('ev-t' + i); }); return M; }
+// the task's go-live date and platform: it puts the task on the Publishing layer of the calendar
+function postCell(c, t, E) {
+  const p = t.post || {};
+  if (!E && !p.date) return '';
+  return '<div>' + I('send') + '<div class="stack" style="gap:2px;flex:1"><span class="small muted">Goes live</span>' + (E ? '<span class="stack" style="gap:6px"><input id="tp-date" type="date" data-calpost="' + t.id + '" value="' + esc(p.date || '') + '" aria-label="Go-live date"><select id="tp-pf" data-calpost="' + t.id + '" aria-label="Platform"><option value="">Platform</option>' + PLATFORMS.map(x => '<option' + (p.platform === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></span>' : '<b>' + dlong(p.date) + (p.platform ? ' · ' + esc(p.platform) : '') + '</b>') + '</div></div>';
+}
+function calSubModal(M) {
+  const url = M.tok ? location.origin + '/cal/' + M.tok + '.ics' : '', g = url ? 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(url.replace(/^https?:/, 'webcal:')) : '';
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:540px"><div class="row between"><h2>Add to Google Calendar</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:12px">' +
+    '<p style="margin:0">See ' + (S.role === 'client' ? 'your visits and posting dates' : 'confirmed visits and posting dates') + ' next to your own meetings. It updates by itself, and is read-only.</p>' +
+    (url ? '<a class="btn" href="' + esc(g) + '" target="_blank" rel="noopener" style="align-self:flex-start">' + I('cal', 'sm') + 'Open Google Calendar to add it</a>' + '<div class="field"><label for="cs-url">Or copy this private link into any calendar app (Google: Other calendars, +, From URL)</label><div class="row" style="gap:8px;flex-wrap:nowrap"><input id="cs-url" readonly value="' + esc(url) + '">' + btn('Copy', 'cal-copy', {}, 'quiet') + '</div></div><p class="small muted" style="margin:0">Keep the link to yourself: anyone with it can see this calendar. Google refreshes it every few hours. <button class="link small" data-a="cal-sub" data-renew="1">Make a new link</button> to stop the old one working.</p>' : '<p class="muted">Getting your link…</p>') + '</div></div></div>';
 }
 /* ---------- Accounts front page: clients → projects → services ---------- */
 const bizList = p => (S.bizexp || []).filter(x => inP(pkIso(x.date), p));
@@ -1353,7 +1450,7 @@ function settingsPage() {
 // the badge counts only tasks waiting on you right now: your current step, or your task when it isn't with the client
 function myOpenCount() { let n = 0; S.clients.forEach(c => c.tasks.forEach(t => { if (!taskOpen(c, t) || t.status === 'done') return; const cs = curStage(t); if (staged(t) ? (cs && cs.owner === 'gioia' && cs.assignee === S.me) : (t.assignee === S.me && !waitsClient(t))) n++; })); return n; }
 function sidebar() {
-  const nav = vendorMe() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Projects', 'building'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['help', 'Help', 'help']] : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['billing', 'Accounts', 'chart', 'admin'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help']];
+  const nav = vendorMe() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Projects', 'building'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['help', 'Help', 'help']] : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['calendar', 'Calendar', 'cal'], ['billing', 'Accounts', 'chart', 'admin'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help']];
   const bv = ['import', 'newproj'].includes(S.view) ? 'clients' : S.view === 'task' ? (S.back || {}).view : S.view, cur = bv === 'acct' ? 'billing' : bv === 'client' ? 'clients' : bv === 'ws' || bv === 'workspaces' ? 'clients' : bv, n = myOpenCount();
   return '<aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Dashboard</span></div><div class="sidelab">' + (isAdmin() ? 'Admin' : 'Team') + '</div>' + nav.filter(x => !x[3] || (x[3] === 'admin' ? isAdmin() : !isAdmin())).map(([k, l, ic]) => '<button class="nav" data-a="nav" data-v="' + k + '" aria-current="' + (cur === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span>' + (k === 'mytasks' && n ? '<span class="badge">' + n + '</span>' : '') + (k === 'billing' && billsWaiting() ? '<span class="badge">' + billsWaiting() + '</span>' : '') + '</button>').join('') +
     (isAdmin() ? '<div class="foot"><button class="nav" data-a="nav" data-v="settings" aria-current="' + (cur === 'settings') + '">' + I('cog') + '<span class="lbl">Settings</span></button></div>' : '') + '</aside>';
@@ -1361,8 +1458,8 @@ function sidebar() {
 // the client portal's own tabs on phones: the first four, then More
 let PTABS = [];
 function portalTabbar() {
-  const short = { overview: 'Overview', workspaces: 'Deliverables', tasks: 'Tasks', files: 'Files', invoices: 'Invoices', proposal: 'Proposal', details: 'My details', help: 'Help', renewal: 'Renewal' };
-  const pref = ['overview', 'workspaces', 'tasks', 'files'], main = PTABS.length <= 5 ? PTABS : pref.map(k => PTABS.find(x => x[0] === k)).filter(Boolean), more = PTABS.filter(x => !main.includes(x));
+  const short = { overview: 'Overview', calendar: 'Calendar', workspaces: 'Deliverables', tasks: 'Tasks', files: 'Files', invoices: 'Invoices', proposal: 'Proposal', details: 'My details', help: 'Help', renewal: 'Renewal' };
+  const pref = ['overview', 'calendar', 'tasks', 'workspaces'], main = PTABS.length <= 5 ? PTABS : pref.map(k => PTABS.find(x => x[0] === k)).filter(Boolean), more = PTABS.filter(x => !main.includes(x));
   const inMore = more.some(x => x[0] === S.ptab);
   return (S.moreOpen && more.length ? '<div class="tbsheet-bg" data-a="tb-more"></div><div class="tbsheet" role="menu">' + more.map(([k, l, ic]) => '<button class="tbrow" role="menuitem" data-a="ptab" data-t="' + k + '" aria-current="' + (S.ptab === k) + '">' + I(ic) + '<span>' + esc(l) + '</span>' + I('chev', 'sm') + '</button>').join('') + '<button class="tbrow" data-a="a2hs-open">' + I('download') + '<span>Add to home screen</span>' + I('chev', 'sm') + '</button></div>' : '') +
     '<nav class="tabbar" aria-label="Main" style="grid-template-columns:repeat(' + (main.length + (more.length ? 1 : 0)) + ',1fr)">' + main.map(([k, l, ic]) => '<button data-a="ptab" data-t="' + k + '" aria-current="' + (S.ptab === k) + '">' + I(ic) + '<span>' + esc(short[k] || l) + '</span></button>').join('') +
@@ -1373,8 +1470,8 @@ function tabbar() {
   const bv = ['import', 'newproj'].includes(S.view) ? 'clients' : S.view === 'task' ? (S.back || {}).view : S.view, cur = bv === 'acct' ? 'billing' : ['client', 'ws', 'workspaces'].includes(bv) ? 'clients' : bv, n = myOpenCount();
   const main = vendorMe() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Projects', 'building'], ['earnings', 'Fees', 'coins'], ['files', 'Files', 'folder']]
     : isAdmin() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['billing', 'Accounts', 'chart'], ['earnings', 'Fees', 'coins']]
-    : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['earnings', 'Fees', 'coins'], ['files', 'Files', 'folder']];
-  const more = (vendorMe() ? [['help', 'Help', 'help']] : [['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help'], ['settings', 'Settings', 'cog', 'admin']])
+    : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['calendar', 'Calendar', 'cal'], ['earnings', 'Fees', 'coins']];
+  const more = (vendorMe() ? [['help', 'Help', 'help']] : [['calendar', 'Calendar', 'cal'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help'], ['settings', 'Settings', 'cog', 'admin']])
     .filter(x => !main.some(m => m[0] === x[0]) && (!x[3] || isAdmin()));
   const inMore = more.some(x => x[0] === cur);
   return (S.moreOpen ? '<div class="tbsheet-bg" data-a="tb-more"></div><div class="tbsheet" role="menu">' + more.map(([k, l, ic]) => '<button class="tbrow" role="menuitem" data-a="nav" data-v="' + k + '" aria-current="' + (cur === k) + '">' + I(ic) + '<span>' + l + '</span>' + I('chev', 'sm') + '</button>').join('') + '<button class="tbrow" data-a="a2hs-open">' + I('download') + '<span>Add to home screen</span>' + I('chev', 'sm') + '</button></div>' : '') +
@@ -1392,7 +1489,7 @@ function topRight() {
   return '<div class="row" style="gap:6px;margin-left:auto;position:relative"><div style="position:relative"><button class="iconbtn" data-a="menu" data-m="bell" aria-label="Notifications">' + I('bell') + (n ? '<span class="badge">' + n + '</span>' : '') + '</button>' + (S.menu === 'bell' ? bellMenu() : '') + '</div><div style="position:relative"><button class="me" data-a="menu" data-m="me" aria-label="Account and view switcher"><span class="av lg' + (D.me.pic ? ' pic' : '') + '">' + (D.me.pic ? picImg(D.me.pic, who) : initials(who)) + '</span>' + I('down', 'sm') + '</button>' + (S.menu === 'me' ? meMenu() : '') + '</div></div>';
 }
 function staffShell() {
-  const c = client(), page = { help: helpPage, task: () => taskPage(c, c.tasks.find(x => x.id === S.tid)), clients: clientsPage, client: () => c ? clientPage(c) : clientsPage(), ws: () => c ? workspacePage(c) : clientsPage(), workspaces: workspacesPage, mytasks: myTasksPage, files: filesPage, billing: billingPage, acct: () => c ? acctPage(c) : billingPage(), import: importPage, earnings: earningsPage, templates: templatesPage, newproj: wizardPage, catalogue: cataloguePage, team: teamPage, settings: settingsPage }[S.view]();
+  const c = client(), page = { help: helpPage, task: () => taskPage(c, c.tasks.find(x => x.id === S.tid)), clients: clientsPage, client: () => c ? clientPage(c) : clientsPage(), ws: () => c ? workspacePage(c) : clientsPage(), workspaces: workspacesPage, mytasks: myTasksPage, files: filesPage, calendar: calendarPage, billing: billingPage, acct: () => c ? acctPage(c) : billingPage(), import: importPage, earnings: earningsPage, templates: templatesPage, newproj: wizardPage, catalogue: cataloguePage, team: teamPage, settings: settingsPage }[S.view]();
   return '<div class="app">' + sidebar() + '<div class="main"><header class="topbar"><div class="search">' + I('search') + '<input id="gsearch" type="search" placeholder="Search clients, deliverables, tasks, files…" value="' + esc(S.q) + '" autocomplete="off" aria-label="Search"><div id="sres"></div></div>' + topRight() + '</header><main class="page">' + page + '</main></div></div>';
 }
 
@@ -1485,7 +1582,7 @@ function portalShell() {
   const awaiting = open.filter(t => t.status === 'awaiting'), tosend = open.filter(t => ['cdraft', 'creview'].includes(t.status)), n = awaiting.length + tosend.length;
   const rp = L.renewals(c).find(r => ['sent', 'changes', 'declined'].includes(r.status)) || (S.ptab === 'renewal' && L.renewals(c).filter(r => r.status === 'accepted').pop());
   if (S.ptab === 'renewal' && !rp) S.ptab = 'overview';
-  const tabs = [['overview', 'Overview', 'home'], ...(rp ? [['renewal', 'Renewal proposal', 'refresh']] : []), ['workspaces', 'Deliverables', 'layers'], ['tasks', 'Tasks', 'check'], ['files', 'Files', 'folder'], ['invoices', 'Invoices', 'receipt'], ...(c.quote.status === 'accepted' ? [['proposal', 'Proposal', 'doc']] : []), ['details', 'My details', 'user'], ['help', 'Help', 'help']];
+  const tabs = [['overview', 'Overview', 'home'], ...(rp ? [['renewal', 'Renewal proposal', 'refresh']] : []), ['calendar', 'Calendar', 'cal'], ['workspaces', 'Deliverables', 'layers'], ['tasks', 'Tasks', 'check'], ['files', 'Files', 'folder'], ['invoices', 'Invoices', 'receipt'], ...(c.quote.status === 'accepted' ? [['proposal', 'Proposal', 'doc']] : []), ['details', 'My details', 'user'], ['help', 'Help', 'help']];
   PTABS = tabs.map(x => x.slice(0, 3));
   const curTab = S.ptab === 'task' ? 'tasks' : S.ptab;
   let body;
@@ -1495,6 +1592,7 @@ function portalShell() {
   else if (S.ptab === 'proposal') body = proposalPage(c, null, true);
   else if (S.ptab === 'workspaces') body = '<h1>Deliverables</h1>' + wsCards(c);
   else if (S.ptab === 'tasks') body = portalTasks(c);
+  else if (S.ptab === 'calendar') body = '<h1>Calendar</h1>' + calendarHtml('client');
   else if (S.ptab === 'files') body = '<h1>Files</h1>' + filesTab(c);
   else if (S.ptab === 'invoices') body = '<h1>Invoices</h1>' + invoicesTab(c, true);
   else if (S.ptab === 'help') body = helpPage();
@@ -1554,7 +1652,7 @@ function taskPage(c, t) {
   const head = '<div class="card stack" style="gap:14px"><div class="row" style="gap:16px;flex-wrap:nowrap;align-items:flex-start"><span class="ticon lg">' + I(svcIcon(t.svc)) + '</span><div class="stack" style="gap:8px">' + (E && S.renaming === t.id ? '<div class="row" style="gap:8px;flex-wrap:nowrap"><input id="tr-title" value="' + esc(t.title) + '" aria-label="Task name" style="font:600 22px var(--display);min-width:280px">' + btn('Save', 'tr-save', { id: t.id }) + btn('Cancel', 'tr-cancel', {}, 'quiet') + '</div>' : '<div class="row" style="gap:6px;flex-wrap:nowrap;align-items:center"><h1 style="font-size:26px">' + esc(t.title) + '</h1>' + (E ? '<button class="iconbtn" data-a="tr-open" data-id="' + t.id + '" aria-label="Rename task" title="Rename task">' + I('edit', 'sm') + '</button>' : '') + (isAdmin() ? '<button class="iconbtn" data-a="td-open" data-id="' + t.id + '" aria-label="Delete task" title="Delete task">' + I('trash', 'sm') + '</button>' : '') + '</div>') + '<span class="row" style="gap:6px">' + (canSt ? '<select class="stpill pill ' + (TONE[t.status] || '') + '" data-ts="' + t.id + '" aria-label="Status" title="Change the status">' + statusOpts(t).map(k => '<option value="' + k + '"' + (t.status === k ? ' selected' : '') + '>' + STATUS[k] + '</option>').join('') + '</select>' : pill(t.status, label)) + (t.approve && t.rounds ? '<span class="chip">Revision ' + t.rounds + ' of 2</span>' : '') +
       // admins can switch client approval on or off for a task without steps
       (isAdmin() && !staged(t) && t.owner === 'gioia' && t.status !== 'done' ? '<span class="small muted" style="margin-left:6px">Needs client approval: <b>' + (t.approve ? 'Yes' : 'No') + '</b></span><button class="link small" data-a="t-appr" data-id="' + t.id + '" data-on="' + (t.approve ? '0' : '1') + '">' + (t.approve ? 'Turn off' : 'Turn on') + '</button>' : '') + '</span></div></div>' +
-    '<div class="metarow"><div>' + I('user') + '<div class="stack" style="gap:2px;flex:1"><span class="small muted">' + (staged(t) ? 'With now' : cl ? 'Assigned to' : 'Assignee') + '</span><span class="row" style="gap:8px;flex-wrap:nowrap">' + (staged(t) ? whoAv(c, t) : t.owner === 'client' ? stepAv(c, { owner: 'client' }) : avatar(t.assignee)) + assignee + '</span></div></div>' + (A ? '<div>' + I('building') + '<div class="stack" style="gap:2px"><span class="small muted">Client</span><b>' + esc(c.company) + '</b></div></div>' : '') + '<div>' + I('cal') + '<div class="stack" style="gap:2px;flex:1"><span class="small muted">Due date</span>' + dueCell + '</div></div>' + vcCell(c, t) + '</div></div>';
+    '<div class="metarow"><div>' + I('user') + '<div class="stack" style="gap:2px;flex:1"><span class="small muted">' + (staged(t) ? 'With now' : cl ? 'Assigned to' : 'Assignee') + '</span><span class="row" style="gap:8px;flex-wrap:nowrap">' + (staged(t) ? whoAv(c, t) : t.owner === 'client' ? stepAv(c, { owner: 'client' }) : avatar(t.assignee)) + assignee + '</span></div></div>' + (A ? '<div>' + I('building') + '<div class="stack" style="gap:2px"><span class="small muted">Client</span><b>' + esc(c.company) + '</b></div></div>' : '') + '<div>' + I('cal') + '<div class="stack" style="gap:2px;flex:1"><span class="small muted">Due date</span>' + dueCell + '</div></div>' + postCell(c, t, E) + vcCell(c, t) + '</div></div>';
   const desc = '<div class="stack" style="gap:6px"><h2>Description</h2>' + (A ? '<textarea id="dr-desc" class="grow" data-desc="' + t.id + '" placeholder="What was done, and what the client should check. The client sees this.">' + esc(t.desc) + '</textarea>' : '<p style="margin:0;white-space:pre-wrap">' + (t.desc ? esc(t.desc) : '<span class="muted">No description.</span>') + '</p>') + '<span class="small muted">' + esc(short(s)) + (mOther(c, t.m) ? ' · ' + mOther(c, t.m) : '') + '</span></div>';
   const cs = curStage(t);
   const status = '';
@@ -1702,6 +1800,7 @@ function openGo(go) {
   const [kind, cid, tid, mid] = String(go).split(':'), cl = S.role === 'client', c = S.clients.find(x => x.id === cid);
   if (kind === 'mytasks') { if (cl) S.ptab = 'tasks'; else S.view = 'mytasks'; return; }
   if (kind === 'fees') { if (!cl) S.view = 'earnings'; return; }
+  if (kind === 'cal') { if (c) S.cid = c.id; if (cl) S.ptab = 'calendar'; else S.view = 'calendar'; return; }
   if (!c) return;
   const t = tid && c.tasks.find(x => x.id === tid);
   if (kind === 'att' && t && (!cl || canSee(c, t))) { ACT.task({ id: t.id, cid: c.id }); S.focus = 'atts'; return; }
@@ -1727,6 +1826,7 @@ function noteGo(e) {
     if (has(/reminder settings|daily reminders/i)) return to(adm ? 'settings' : 'mytasks');
     return to(fee ? 'earnings' : 'mytasks');
   }
+  if (e.cal || has(/^(proposed (a time|\d+ times) for a visit|booked a visit|confirmed the visit|updated the visit|removed the visit)/i)) { S.cid = c.id; if (cl) S.ptab = 'calendar'; else to('calendar'); return; }
   S.cid = c.id; if (!cl) S.view = 'client';
   // a deleted task: the project's Recently deleted list, where it can be recovered
   if (!cl && /^deleted the task/i.test(t0)) { tab('activity'); S.focus = 'trash'; S.trashFor = (t0.match(/"([^"]+)"/) || [])[1] || ''; return; }
@@ -1898,6 +1998,8 @@ function render() {
   if (S.modal && S.modal.kind === 'doc') { const dc = S.modal.temp || S.clients.find(x => x.id === S.modal.cid) || c; overlay += S.modal.type === 'bill' ? '<div class="modal" data-a="close-bg-modal"><div class="sheet"><div class="row between noprint" style="margin-bottom:12px"><h2>' + (S.modal.back ? 'Preview: invoice ' : 'Invoice ') + esc(S.modal.bill.no) + '</h2><div class="row">' + btn(I('download', 'sm') + 'Print or save as PDF', 'print', {}, 'ghost') + btn(S.modal.back ? 'Back' : 'Close', S.modal.back ? 'bill-back' : 'close-modal', {}, 'quiet') + '</div></div>' + billDoc(S.modal.bill) + '</div></div>' : '<div class="modal" data-a="close-bg-modal"><div class="sheet"><div class="row between noprint" style="margin-bottom:12px"><h2>' + (S.modal.type === 'quote' ? (S.modal.temp ? 'Preview: quotation ' : 'Quotation ') + esc(dc.quote.no) : 'Invoice') + '</h2><div class="row">' + btn(I('download', 'sm') + 'Print or save as PDF', 'print', {}, 'ghost') + btn(S.modal.temp ? 'Back to the quotation' : 'Close', 'close-modal', {}, 'quiet') + '</div></div>' + docHtml(dc, S.modal.type, S.modal.m) + '</div></div>'; }
   if (S.modal && S.modal.kind === 'link') overlay += linkDrawer();
   if (S.modal && S.modal.kind === 'exp') overlay += expModal(S.modal);
+  if (S.modal && S.modal.kind === 'ev') overlay += evModal(S.modal);
+  if (S.modal && S.modal.kind === 'calsub') overlay += calSubModal(S.modal);
   if (S.modal && ['num', 'undo', 'parts', 'delacct', 'qdel', 'qcancel', 'payout', 'export', 'pay', 'depuse', 'deprefund', 'tmd', 'ptpl', 'ptapply', 'ptsave', 'tdel', 'rfee', 'bank', 'billnew', 'billpay', 'billquery', 'photo', 'remcfg', 'tpost', 'logo', 'nudge', 'a2hs'].includes(S.modal.kind)) overlay += smallModal(S.modal);
   if (S.modal && S.modal.kind === 'tpl') overlay += tplModal(S.modal);
   if (S.modal && S.modal.kind === 'filedel') { const c0 = S.clients.find(x => x.id === S.modal.cid), f0 = c0 && c0.files.find(x => L.fkey(x) === S.modal.k) || {}; overlay += '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:460px"><h2>Delete "' + esc(f0.name || 'this file') + '"?</h2><p style="margin:0">' + (f0.drive ? 'It is removed from the app and moved to the Google Drive trash, where it can be restored for 30 days.' : 'The link is removed from the app. The file it points to is not touched.') + '</p><div class="row">' + btn('Delete', 'file-del-go', {}, 'danger') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>'; }
@@ -2016,7 +2118,8 @@ function drawTour() {
   box.innerHTML = '<div class="tourspot" style="left:' + (r.left - pad) + 'px;top:' + (r.top - pad) + 'px;width:' + (r.width + pad * 2) + 'px;height:' + (r.height + pad * 2) + 'px"></div>' +
     '<div class="tourtip" role="dialog" aria-label="Portal tour" style="left:' + left + 'px;top:' + top + 'px;width:' + tw + 'px"><div class="row between"><span class="eyebrow">' + (S.tour.i + 1) + ' of ' + steps.length + '</span><button class="link small" data-a="tour-skip">Skip tour</button></div><h3 style="margin:2px 0 4px">' + esc(h) + '</h3><p style="margin:0">' + esc(t) + '</p><div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px">' + (S.tour.i ? btn('Back', 'tour-back', {}, 'quiet') : '') + btn(S.tour.i === steps.length - 1 ? 'Got it' : 'Next', 'tour-next') + '</div></div>';
 }
-window.addEventListener('resize', () => { if (S.tour) drawTour(); });
+let calWasNarrow = calNarrow();
+window.addEventListener('resize', () => { if (S.tour) drawTour(); if (calNarrow() !== calWasNarrow) { calWasNarrow = calNarrow(); if (document.querySelector('.calwrap')) render(); } });
 document.addEventListener('keydown', e => { if (e.target.id === 'tr-title') { if (e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('button[data-a="tr-save"]'); if (b) b.click(); } else if (e.key === 'Escape') { S.renaming = null; render(); } } });
 function renderSearch() {
   const box = document.getElementById('sres'); if (!box) return;
@@ -2437,6 +2540,19 @@ const ACT = {
   'bexp-new'() { S.modal = { kind: 'exp', biz: true }; },
   'bexp-edit'(d) { S.modal = { kind: 'exp', biz: true, id: d.id }; },
   async 'bexp-del'(d) { const r = await api('bexp-del', { id: d.id }, { msg: 'Expense removed.' }); if (r) S.modal = null; },
+  'cal-m'(d) { S.calM = +d.n ? calShift(calMonth(), +d.n) : TODAY.slice(0, 7); },
+  'cal-mode'(d) { S.calMode = d.m; },
+  'ev-new'(d) { if (S.role === 'client') return 'skip'; const cid = d.cid || (S.view === 'client' && S.cid) || ((S.clients.find(c => !S.calC || c.aid === S.calC) || {}).id) || ''; S.modal = { kind: 'ev', cid, fixed: !!d.cid, date: d.date || '' }; },
+  'ev-open'(d) { S.modal = { kind: 'ev', cid: d.cid, id: d.id, fixed: true }; },
+  'ev-st'(d) { evSync(); S.modal.status = d.s; if (d.s === 'confirmed') S.modal.slots = S.modal.slots.slice(0, 1); },
+  'ev-slot-add'() { evSync(); S.modal.slots.push({ date: '', time: '' }); },
+  'ev-slot-del'(d) { evSync(); S.modal.slots.splice(+d.i, 1); },
+  async 'ev-save'() { const M = evSync(), c = S.clients.find(x => x.id === M.cid), e = M.id && c ? (c.events || []).find(z => z.id === M.id) : null, prop = M.status ? M.status === 'proposed' : e ? e.status === 'proposed' : false;
+    const r = await api('ev-save', { id: M.id || '', kom: M.kom, outlet: M.outlet, attendee: M.att, note: M.note, status: prop ? 'proposed' : 'confirmed', slots: M.slots.filter(z => z.date) }, { cid: M.cid, msg: M.id ? 'Visit saved.' : prop ? 'Times sent to the client to confirm.' : 'Visit added to the calendar.' }); if (r) S.modal = null; },
+  async 'ev-confirm'(d) { const r = await api('ev-confirm', { id: d.id }, { cid: d.cid, msg: 'Visit confirmed. It is on the calendar.' }); if (r) S.modal = null; },
+  async 'ev-del'(d) { const r = await api('ev-del', { id: d.id }, { cid: d.cid, msg: 'Visit removed.' }); if (r) S.modal = null; },
+  async 'cal-sub'(d) { S.modal = { kind: 'calsub', tok: d.renew ? '' : (S.modal && S.modal.tok) || '' }; render(); const r = await api('cal-link', { renew: !!d.renew }, { quiet: true }); if (r && r.out && S.modal && S.modal.kind === 'calsub') S.modal.tok = r.out.tok; if (d.renew) toast('New link made. The old one no longer works.'); },
+  'cal-copy'() { const i = document.getElementById('cs-url'); if (i) { i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand('copy'); } toast('Link copied.'); } return 'skip'; },
   'exp-new2'() { S.modal = { kind: 'exp', cid: S.afc || '', pick: !S.afc }; },
   'exp-edit2'(d) { S.modal = { kind: 'exp', cid: d.cid, id: d.id }; },
   'acc-xlsx'() { const w = financeWorkbook(), u = URL.createObjectURL(w.blob), a = document.createElement('a'); a.href = u; a.download = 'Gioia accounts ' + w.name + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000); toast('Exported the accounts for ' + w.name + '. Send the file to your finance team.'); return 'skip'; },
@@ -2713,6 +2829,9 @@ document.addEventListener('change', async e => {
   else if (d.mtwho) { S.mtWho = e.target.value; }
   else if (d.fe) { const x = S.drawer.draft; syncFee(); if (d.fe === 'repeat') x.repeat = e.target.checked; else if (!['amount', 'pct'].includes(d.fe)) x[d.fe] = e.target.value; if (d.fe === 'cid') { x.svc = ''; x.m = 1; x.taskId = ''; x.stage = ''; } if (d.fe === 'svc') x.m = 1; if (d.fe === 'taskId') x.stage = ''; if (d.fe === 'amount') return; }
   else if (d.acs !== undefined && e.target.dataset.acs) { S.acs = e.target.value; }
+  else if (d.callay) { calLayers()[d.callay] = e.target.checked; }
+  else if (d.calc !== undefined) { S.calC = e.target.value; }
+  else if (d.calpost) { const t = (client() || { tasks: [] }).tasks.find(z => z.id === d.calpost), dt = document.getElementById('tp-date'), pf = document.getElementById('tp-pf'); await api('t-post', { id: d.calpost, date: dt ? dt.value : '', platform: pf ? pf.value : '' }, { msg: dt && dt.value ? 'Go-live date saved.' : 'Go-live date cleared.' }); }
   else if (e.target.dataset.acf !== undefined) { S.acf = e.target.value; }
   else if (e.target.dataset.apsel) { const p = aPer(); if (p.mode === 'y') p.y = e.target.value; else p.m = e.target.value; }
   else if (e.target.dataset.ppa) { const x = S.clients.find(c => c.aid === e.target.value); if (x) S.cid = x.id; }
