@@ -958,7 +958,9 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
 .calchip.appt{background:var(--appt-bg);border-color:var(--appt)}
 .calchip.pub{background:var(--pub-bg);border-color:var(--pub)}
 .calchip.due{background:var(--due-bg);border-color:var(--due)}
-.calchip.done .calt{text-decoration:line-through;opacity:.7}
+.calchip.pubd{background:var(--pub);color:#fff}.calchip.pubd .callab{color:rgba(255,255,255,.85)}
+.calchip.owed{background:var(--warn-bg);border-color:var(--warn)}
+.calcf.pubcf{background:var(--pub);display:inline-flex;align-items:center;gap:4px}
 .calchip.ghost{background:rgba(255,255,255,.5);border:1.5px dashed var(--appt);border-left-width:3px}.calchip.ghost .calt,.calchip.ghost .callab{opacity:.7}
 .calchip.ghost i{font-style:normal;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--appt);font-weight:700}
 .calchip:hover{filter:brightness(.97)}

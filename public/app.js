@@ -763,7 +763,7 @@ function calEvents(cs) {
   cs.forEach(c => {
     if (L0.appt) (c.events || []).forEach(e => out.push({ layer: 'appt', date: e.date, time: e.time || '', title: e.kom, label: e.outlet, c, ev: e, ghost: e.status === 'proposed' }));
     c.tasks.forEach(t => { if (cl && !canSee(c, t)) return;
-      if (L0.pub && t.post && t.post.date) out.push({ layer: 'pub', date: t.post.date, time: '', title: t.title, label: t.post.platform, c, t, done: t.status === 'done' });
+      if (L0.pub && t.post && t.post.date) out.push({ layer: 'pub', date: t.post.date, time: '', title: t.title, label: t.post.platform, c, t, pub: !!t.post.pub, owed: !t.post.pub && t.post.date <= TODAY });
       if (L0.due && t.due && t.status !== 'done' && !(cl && t.owner !== 'client' && !needsClient(t))) out.push({ layer: 'due', date: t.due, time: '', title: t.title, label: short(ql(c, t.svc)), c, t, late: t.due < TODAY }); });
   });
   return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99') || a.layer.localeCompare(b.layer));
@@ -771,9 +771,9 @@ function calEvents(cs) {
 function calChip(e, multi, big) {
   const d = e.ev ? { a: 'ev-open', id: e.ev.id, cid: e.c.id } : { a: 'task', id: e.t.id, cid: e.c.id }, cl = S.role === 'client';
   const who = multi ? '<span class="calco">' + esc(e.c.company) + '</span>' : '', lab = e.label || (e.ghost && !big) ? '<span class="callab">' + (e.ghost && !big ? '<i>Proposed</i>' + (e.label ? ' · ' : '') : '') + esc(e.label || '') + '</span>' : '';
-  const confirm = e.ghost && cl ? '<span class="calcf" role="button" data-a="ev-confirm" data-id="' + e.ev.id + '" data-cid="' + e.c.id + '">Confirm</span>' : '';
-  return '<button class="calchip ' + e.layer + (e.ghost ? ' ghost' : '') + (e.done ? ' done' : '') + (e.late ? ' late' : '') + (big ? ' big' : '') + '" data-a="' + d.a + '" data-id="' + esc(d.id) + '" data-cid="' + d.cid + '" title="' + esc((e.time ? hm(e.time) + ' ' : '') + e.title + (e.label ? ' · ' + e.label : '') + (e.ghost ? ' · proposed, to confirm' : '')) + '">' +
-    '<span class="calt">' + (e.time ? '<b>' + hm(e.time) + '</b> ' : '') + (e.ghost && big ? '<i>Proposed</i> ' : '') + esc(e.title) + '</span>' + (big ? '<span class="calmeta">' + who + lab + (e.layer === 'appt' && e.ev.attendee && member(e.ev.attendee) ? '<span class="callab">' + I('user', 'sm') + esc(member(e.ev.attendee).name.split(' ')[0]) + '</span>' : '') + (e.layer === 'due' ? '<span class="callab">Due</span>' : e.layer === 'pub' ? '<span class="callab">' + (e.done ? 'Ready' : 'Goes live') + '</span>' : '') + '</span>' : lab) + confirm + '</button>';
+  const confirm = e.ghost && cl ? '<span class="calcf" role="button" data-a="ev-confirm" data-id="' + e.ev.id + '" data-cid="' + e.c.id + '">Confirm</span>' : e.owed && !cl ? '<span class="calcf pubcf" role="button" data-a="t-pub" data-id="' + e.t.id + '" data-cid="' + e.c.id + '" title="Confirm it has been published">' + I('tick', 'sm') + 'Mark published</span>' : '';
+  return '<button class="calchip ' + e.layer + (e.ghost ? ' ghost' : '') + (e.pub ? ' pubd' : '') + (e.owed ? ' owed' : '') + (e.late ? ' late' : '') + (big ? ' big' : '') + '" data-a="' + d.a + '" data-id="' + esc(d.id) + '" data-cid="' + d.cid + '" title="' + esc((e.time ? hm(e.time) + ' ' : '') + e.title + (e.label ? ' · ' + e.label : '') + (e.ghost ? ' · proposed, to confirm' : '')) + '">' +
+    '<span class="calt">' + (e.pub ? I('tick', 'sm') + ' ' : '') + (e.time ? '<b>' + hm(e.time) + '</b> ' : '') + (e.ghost && big ? '<i>Proposed</i> ' : '') + esc(e.title) + '</span>' + (big ? '<span class="calmeta">' + who + lab + (e.layer === 'appt' && e.ev.attendee && member(e.ev.attendee) ? '<span class="callab">' + I('user', 'sm') + esc(member(e.ev.attendee).name.split(' ')[0]) + '</span>' : '') + (e.layer === 'due' ? '<span class="callab">Due</span>' : e.layer === 'pub' ? '<span class="callab">' + (e.pub ? 'Published' : e.owed ? 'Not confirmed yet' : 'Goes live') + '</span>' : '') + '</span>' : lab) + confirm + '</button>';
 }
 /* scope: 'all' (sidebar, every client), 'project' (one project), 'client' (the client's own projects) */
 function calendarHtml(scope, c0) {
@@ -835,10 +835,15 @@ function evSync() { const M = S.modal, v = id => { const el = document.getElemen
   if (v('ev-cid') !== null) M.cid = v('ev-cid'); ['kom', 'outlet', 'note'].forEach(k => { if (v('ev-' + k) !== null) M[k] = v('ev-' + k); }); if (v('ev-att') !== null) M.att = v('ev-att');
   (M.slots || []).forEach((z, i) => { if (v('ev-d' + i) !== null) z.date = v('ev-d' + i); if (v('ev-t' + i) !== null) z.time = v('ev-t' + i); }); return M; }
 // the task's go-live date and platform: it puts the task on the Publishing layer of the calendar
+function pubLine(t, E) {
+  const p = t.post || {}; if (!p.date) return '';
+  if (p.pub) return '<span class="row small" style="gap:8px;margin-top:6px"><span class="pill ok">' + I('tick', 'sm') + 'Published</span><span class="muted">' + esc(p.pub.by) + ', ' + fmtAt(p.pub.at) + '</span>' + (E && staff() ? '<button class="link small" data-a="t-pub" data-id="' + t.id + '" data-undo="1">Undo</button>' : '') + '</span>';
+  return E && staff() ? '<span class="row" style="gap:10px;margin-top:6px">' + btn(I('tick', 'sm') + 'Mark as published', 't-pub', { id: t.id }, 'ghost sm') + (p.date < TODAY ? '<span class="small" style="color:var(--warn)">Go-live date has passed. Confirm once it is up.</span>' : '') + '</span>' : '';
+}
 function postCell(c, t, E) {
   const p = t.post || {}, pfs = String(p.platform || '').split(', ').filter(Boolean);
   if (!E && !p.date) return '';
-  return '<div class="postcell">' + I('send') + '<div class="stack" style="gap:2px;flex:1"><span class="small muted">Goes live' + (E ? ' <span class="muted">· date and platforms, for the content calendar</span>' : '') + '</span>' + (E ? '<span class="row" style="gap:12px;align-items:center"><input id="tp-date" type="date" style="width:170px;flex:none" data-calpost="' + t.id + '" value="' + esc(p.date || '') + '" aria-label="Go-live date"><span class="pfchips" role="group" aria-label="Platforms">' + PLATFORMS.map(x => '<label class="pfc"><input type="checkbox" class="tp-pf" data-calpost="' + t.id + '" value="' + x + '"' + (pfs.includes(x) ? ' checked' : '') + '><span>' + x + '</span></label>').join('') + '</span></span>' : '<b>' + dlong(p.date) + (p.platform ? ' · ' + esc(p.platform) : '') + '</b>') + '</div></div>';
+  return '<div class="postcell">' + I('send') + '<div class="stack" style="gap:2px;flex:1"><span class="small muted">Goes live' + (E ? ' <span class="muted">· date and platforms, for the content calendar</span>' : '') + '</span>' + (E ? '<span class="row" style="gap:12px;align-items:center"><input id="tp-date" type="date" style="width:170px;flex:none" data-calpost="' + t.id + '" value="' + esc(p.date || '') + '" aria-label="Go-live date"><span class="pfchips" role="group" aria-label="Platforms">' + PLATFORMS.map(x => '<label class="pfc"><input type="checkbox" class="tp-pf" data-calpost="' + t.id + '" value="' + x + '"' + (pfs.includes(x) ? ' checked' : '') + '><span>' + x + '</span></label>').join('') + '</span></span>' + pubLine(t, true) : '<b>' + dlong(p.date) + (p.platform ? ' · ' + esc(p.platform) : '') + '</b>' + (p.pub ? '<span class="pill ok" style="align-self:flex-start;margin-top:4px">' + I('tick', 'sm') + 'Published</span>' : '')) + '</div></div>';
 }
 function calSubModal(M) {
   const url = M.tok ? location.origin + '/cal/' + M.tok + '.ics' : '', g = url ? 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(url.replace(/^https?:/, 'webcal:')) : '';
@@ -1126,6 +1131,7 @@ Add team members on the Team page with their Google email; they get a welcome em
     ['Calendar', `One calendar with three layers you switch on and off: **Appointments** (visits), **Publishing** (when content goes live) and **Deadlines** (due dates).
 - **Where:** Calendar in the menu (all clients, filter by client), the Calendar tab on each project, and the client's own Calendar tab.
 - **Posting dates:** on a task, set Goes live and tick every platform it posts on. That puts it on the Publishing layer.
+- **Published:** once a post is up, click Mark published on it in the calendar, or Mark as published on the task. It turns solid green with a tick. Past posts not yet confirmed show in amber. A completed task is not the same as published.
 - **Visits:** tick **Includes visits** on the service in the Service catalogue first. Then Add visit: who is visiting (KOM), outlet, who from Gioia is attending.
 - **Booked or proposed:** Booked goes straight on the calendar. Proposed lets you enter every time the KOM offered; the client is emailed and taps Confirm on one, and the others are removed. You and the attendee are emailed when they confirm. Confirm for the client if they reply outside the portal.
 - **Phones** show an agenda list by day. On a computer, switch between Month and Agenda.
@@ -1185,6 +1191,7 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 - **Activity timeline** at the bottom of each task shows steps, files, comments and changes.`],
     ['Calendar', `- **Calendar** in the menu shows your projects. Switch layers on and off: Appointments (visits), Publishing (posting dates) and Deadlines.
 - **Posting dates:** on a task, set Goes live and tick every platform it posts on.
+- **Published:** once it's up, click Mark published on the calendar entry (or Mark as published on the task). Amber entries are past their date and not confirmed yet.
 - **Visits** appear only on projects with a visit service. Add visit, then choose Booked, or Proposed to send the KOM's offered times for the client to confirm. Faded entries are still waiting for the client.
 - On a phone it shows a list by day. **Add to Google Calendar** puts it next to your own meetings (read-only).`],
     ['Files and comments', `- Attach files on the task they belong to. They're saved in the project's Google Drive and the client sees them on that task.
@@ -2562,6 +2569,7 @@ const ACT = {
   'bexp-edit'(d) { S.modal = { kind: 'exp', biz: true, id: d.id }; },
   async 'bexp-del'(d) { const r = await api('bexp-del', { id: d.id }, { msg: 'Expense removed.' }); if (r) S.modal = null; },
   async 'q-unlock'(d) { await api('q-unlock', { all: d.v === '1' }, { msg: d.v === '1' ? 'All committed months are open once the first payment is in.' : 'Months open as each invoice is paid.' }); },
+  async 't-pub'(d) { await api('t-published', { id: d.id, undo: !!d.undo }, { cid: d.cid || S.cid, msg: d.undo ? 'Marked as not published yet.' : 'Marked as published.' }); },
   'cal-m'(d) { S.calM = +d.n ? calShift(calMonth(), +d.n) : TODAY.slice(0, 7); },
   'cal-mode'(d) { S.calMode = d.m; },
   'ev-new'(d) { if (S.role === 'client') return 'skip'; const ok = S.clients.filter(c => c.hasVisits && (!S.calC || c.aid === S.calC)); if (!ok.length) { toast('No project has a service with visits. Tick "Includes visits" on the service in the Service catalogue.'); return 'skip'; } const cid = d.cid || (ok.some(c => c.id === S.cid) && S.view === 'client' && S.cid) || ok[0].id; S.modal = { kind: 'ev', cid, fixed: !!d.cid, date: d.date || '' }; },
