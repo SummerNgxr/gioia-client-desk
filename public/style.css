@@ -908,7 +908,7 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
 .acn{display:flex;align-items:center;gap:10px;min-width:0}
 .acr.ach{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:11px 18px;background:var(--card-2)}
 .acr.ach .num{font:600 12px var(--body)}
-.acr.l1{padding-left:46px;background:var(--card-2)}.acr.l1 .num{font-size:15px;font-style:italic;font-weight:500}
+.acr.l1{padding-left:46px;background:var(--card-2)}.acr.l1 .num{font-size:15px;font-style:italic;font-weight:500}.acr.l1 .acn .ell{font-style:italic}
 .acr.l2{padding-left:78px;font-size:14px;color:var(--muted);background:var(--bg,#faf8f4)}.acr.l2 .num{font-size:14px;font-weight:500;color:var(--ink)}
 .acr.aclink{padding-top:8px;padding-bottom:10px}
 .acr.actot{background:var(--ok-bg);border-bottom:0}.acr.actot .num{font-size:19px}
