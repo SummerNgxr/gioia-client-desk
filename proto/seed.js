@@ -51,12 +51,10 @@
     await run(A, 't-due', { id: nov('social', 4).id, due: '2026-11-21' }, yc.id);
     await run(A, 't-submit', { id: nov('web', 1).id }, yc.id);
     await run(A, 'i-sent', { m: 2 }, yc.id);
-    // calendar: posting dates for the social posts, a booked visit and three proposed times for the client to confirm
+    // calendar: posting dates for Yu Cheng's social posts (Yu Cheng has no visits)
     const soc = m => yc.tasks.filter(t => t.svc === 'social' && t.m === m), pfs = ['Instagram', 'Facebook', 'Instagram', 'Xiaohongshu', 'Instagram', 'Facebook', 'Instagram', 'Facebook'];
     for (const [i, t] of soc(1).entries()) await run(A, 't-post', { id: t.id, date: '2026-11-' + String(4 + i * 3).padStart(2, '0'), platform: pfs[i % 8] }, yc.id);
     for (const [i, t] of soc(2).entries()) await run(A, 't-post', { id: t.id, date: '2026-12-' + String(2 + i * 3).padStart(2, '0'), platform: pfs[i % 8] }, yc.id);
-    await run(A, 'ev-save', { kom: 'Ryan Tan (@ryaneats)', outlet: 'Tampines Mall', attendee: id('Jo'), status: 'confirmed', slots: [{ date: '2026-12-04', time: '11:00' }], note: 'Reel for the December promotion' }, yc.id);
-    await run(A, 'ev-save', { kom: 'Mabel Chua (@mabelchua)', outlet: 'Jewel Changi', attendee: id('Jo'), status: 'proposed', slots: [{ date: '2026-12-09', time: '14:00' }, { date: '2026-12-11', time: '11:00' }, { date: '2026-12-12', time: '16:30' }], note: 'Mabel offered these times. Please confirm the one that suits the outlet.' }, yc.id);
     // fees: per task, per step, monthly (all and pro-rata), one-off item
     await run(A, 'fee-save', { fee: { kind: 'month', member: id('Jo'), cid: yc.id, svc: 'social', m: 1, rule: 'prorata', amount: 200, note: '8 posts' } });
     await run(A, 'fee-save', { fee: { kind: 'month', member: id('Shi Han'), cid: yc.id, svc: 'ads', m: 1, rule: 'all', type: 'pct', pct: 30, note: 'Ads management' } });
@@ -78,6 +76,13 @@
     // a second project for Yu Cheng, with preparation open before the quotation is accepted
     const r = await run(A, 'q-save', { aid: yc.aid, cid: 'new', name: '2027 Website Redesign', q: { ids: ['web', 'social'], start: '2027-01', months: 3, committed: 3, discount: 0 }, then: 'sent' });
     await run(A, 'prep-start', {}, r.out.cid);
+    // a client with KOM visits: a service marked "Includes visits", a booked visit and three proposed times to confirm
+    await run(A, 'svc-save', { svc: { name: 'KOM visits and reels', price: 1800, billing: 'monthly', visits: true, bullets: ['Two KOM visits a month at your outlets', 'One reel from each visit, posted on your channels'], tasks: [['KOM visit 1', 'gioia', false], ['Reel from visit 1', 'gioia', true], ['KOM visit 2', 'gioia', false], ['Reel from visit 2', 'gioia', true]] } });
+    const kq = await run(A, 'q-save', { aid: 'new', cid: 'new', name: 'KOM Programme', client: { company: 'Hearth Bakery', contact: 'Jolene Lee', email: 'jolene@hearth.example', website: 'hearthbakery.sg' }, q: { ids: [(await st(A)).catalogue.find(z => z.name === 'KOM visits and reels').id, 'social'], start: '2026-11', months: 6, committed: 3, discount: 0 } });
+    const hc = kq.out.cid; await run(A, 'q-accept', {}, hc); await run(A, 'i-sent', { m: 1 }, hc); await run(A, 'i-paid', { m: 1 }, hc);
+    await run(A, 'ev-save', { kom: 'Ryan Tan (@ryaneats)', outlet: 'Tampines Mall', attendee: id('Jo'), status: 'confirmed', slots: [{ date: '2026-12-04', time: '11:00' }], note: 'Reel for the December promotion' }, hc);
+    await run(A, 'ev-save', { kom: 'Mabel Chua (@mabelchua)', outlet: 'Jewel Changi', attendee: id('Jo'), status: 'proposed', slots: [{ date: '2026-12-09', time: '14:00' }, { date: '2026-12-11', time: '11:00' }, { date: '2026-12-12', time: '16:30' }], note: 'Mabel offered these times. Please confirm the one that suits the outlet.' }, hc);
+    { const h = (await st(A)).clients.find(z => z.id === hc), reels = h.tasks.filter(t => /^Reel/.test(t.title)); for (const [i, t] of reels.slice(0, 4).entries()) await run(A, 't-post', { id: t.id, date: ['2026-11-14', '2026-11-26', '2026-12-10', '2026-12-18'][i], platform: 'Instagram, TikTok' }, hc); }
     // a prospect with a draft quotation
     await run(A, 'q-save', { aid: 'new', cid: 'new', name: '2027 Social Media Retainer', client: { company: 'Lumen Wellness Studio', contact: 'Grace Ong', email: 'grace@lumen.example', website: 'lumenwellness.sg' }, q: { ids: ['social', 'ads'], start: '2027-02', months: 6, committed: 3, discounts: [{ label: 'Launch discount', type: 'pct', value: 15, scope: 'all', when: 'once', from: 1 }, { label: 'Retainer discount', type: 'amount', value: 100, scope: 'all', when: 'range', from: 2, to: 6 }] }, then: 'sent', welcome: '' });
   };
