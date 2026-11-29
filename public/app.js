@@ -754,7 +754,7 @@ function billingPage() {
 const CAL_L = [['appt', 'Appointments'], ['pub', 'Publishing'], ['due', 'Deadlines']];
 const PLATFORMS = ['Instagram', 'Facebook', 'TikTok', 'Xiaohongshu', 'YouTube', 'LinkedIn', 'Website', 'Google', 'Other'];
 const calNarrow = () => window.innerWidth < 820;
-function calLayers() { if (!S.calL) S.calL = { appt: true, pub: true, due: false }; return S.calL; }
+function calLayers() { if (!S.calL) S.calL = { appt: true, pub: true, due: true }; return S.calL; }
 function calMonth() { if (!S.calM) S.calM = TODAY.slice(0, 7); return S.calM; }
 const calShift = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const hm = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? 'am' : 'pm'); };
@@ -1128,7 +1128,7 @@ Add team members on the Team page with their Google email; they get a welcome em
 - **Undo:** beside the last completed step, reason required. Others are told; the person who undid it is not.
 - **Postpone task** (left) moves a monthly task to a later month. **Send reminder** (right) nudges whoever it is waiting on.
 - **Reassigning:** the old and new person are both emailed. You choose whether the fee moves.`],
-    ['Calendar', `One calendar with three layers you switch on and off: **Appointments** (visits), **Publishing** (when content goes live) and **Deadlines** (due dates).
+    ['Calendar', `One calendar with three layers you switch on and off: **Appointments** (visits), **Publishing** (when content goes live) and **Deadlines** (due dates). All are on to start with; click one to hide it.
 - **Where:** Calendar in the menu (all clients, filter by client), the Calendar tab on each project, and the client's own Calendar tab.
 - **Posting dates:** on a task, set Goes live and tick every platform it posts on. That puts it on the Publishing layer.
 - **Published:** once a post is up, click Mark published on it in the calendar, or Mark as published on the task. It turns solid green with a tick. Past posts not yet confirmed show in amber. A completed task is not the same as published.
@@ -1189,7 +1189,7 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 - Step lists can be reused from Templates.
 - **Undo** sits beside the last completed step; a reason is required.
 - **Activity timeline** at the bottom of each task shows steps, files, comments and changes.`],
-    ['Calendar', `- **Calendar** in the menu shows your projects. Switch layers on and off: Appointments (visits), Publishing (posting dates) and Deadlines.
+    ['Calendar', `- **Calendar** in the menu shows your projects. Layers start on: Appointments (visits), Publishing (posting dates) and Deadlines. Click one to hide it.
 - **Posting dates:** on a task, set Goes live and tick every platform it posts on.
 - **Published:** once it's up, click Mark published on the calendar entry (or Mark as published on the task). Amber entries are past their date and not confirmed yet.
 - **Visits** appear only on projects with a visit service. Add visit, then choose Booked, or Proposed to send the KOM's offered times for the client to confirm. Faded entries are still waiting for the client.
@@ -2059,7 +2059,7 @@ window.addEventListener('popstate', e => { const st = e.state; if (!st || !st.ap
 const TOURS = {
   portal: [
     ['[data-t="overview"]', 'Start here', 'Anything waiting for you, such as a draft to send or work to approve, shows on your Overview, with a count beside it.'],
-    ['[data-t="calendar"]', 'Calendar', 'When your content goes live, your due dates, and any visits. If we propose visit times, tap Confirm on the one that suits you. You can also add it to your Google Calendar.'],
+    ['[data-t="calendar"]', 'Calendar', 'When your content goes live, your due dates, and any visits. Tap a label at the top to hide or show it. If we propose visit times, tap Confirm on the one that suits you. You can also add it to your Google Calendar.'],
     ['[data-t="workspaces"]', 'Deliverables', 'Deliverables are grouped by service, one set for every month. Each month\'s deliverables unlock once that month\'s invoice is paid, or as set out in your contract.'],
     ['[data-t="tasks"]', 'Tasks', 'Every task and where it stands. Open one to review, approve, ask for changes, comment or upload files.'],
     ['[data-t="files"]', 'Files', 'Everything shared between you and Gioia, sorted into folders.'],
@@ -2072,7 +2072,7 @@ const TOURS = {
   team: [
     ['[data-v="mytasks"]', 'My tasks', 'Everything assigned to you across all projects, with due dates. Start here each day. The number shows what is waiting on you.'],
     ['[data-v="clients"]', 'Clients', 'The projects you are working on. Open one to see its deliverables, tasks and files.'],
-    ['[data-v="calendar"]', 'Calendar', 'Posting dates, deadlines and visits across your projects. Set a task\'s Goes live date to put it here. You can add it to your Google Calendar too.'],
+    ['[data-v="calendar"]', 'Calendar', 'Posting dates, deadlines and visits across your projects. Click a label at the top to hide or show it. Set a task\'s Goes live date to put it here. You can add it to your Google Calendar too.'],
     ['[data-v="earnings"]', 'Fees & payouts', 'Your fees for each task or month, what you have earned, and where you send Gioia your invoice to get paid.'],
     ['[data-v="files"]', 'Files', 'Files for your projects, sorted into folders.'],
     ['[data-v="templates"]', 'Templates', 'Saved step lists for work that passes back and forth with the client, such as articles, and ready-made preparation task lists.'],
