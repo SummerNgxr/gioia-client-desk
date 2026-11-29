@@ -771,15 +771,15 @@ function clientsCard(p) {
   const inc = incomeItems(p), cost = costItems(p), byA = new Map();
   S.clients.forEach(c => { const i = sumA(inc.filter(e => e.cid === c.id)), o = sumA(cost.filter(e => e.cid === c.id)); if (!i && !o) return;
     const a = byA.get(c.aid) || { aid: c.aid, name: c.company, logo: c.logo, inc: 0, cost: 0, ps: [] }; a.inc += i; a.cost += o; a.ps.push({ c, inc: i, cost: o }); byA.set(c.aid, a); });
-  const list = [...byA.values()].sort((a, b) => b.inc - a.inc || a.name.localeCompare(b.name)), oa = S.acOpen || [], op = S.apOpen || [];
+  const list = [...byA.values()].sort((a, b) => b.inc - a.inc || a.name.localeCompare(b.name)), shut = S.acShut || [], op = S.apOpen || [];
   const prof = (i, o) => '<b class="num' + (i - o < 0 ? ' neg' : '') + '">' + sneg(i - o) + '</b>';
-  const rows = list.map(a => { const open = oa.includes(a.aid);
+  const rows = list.map(a => { const open = !shut.includes(a.aid);
     return '<button class="acr l0" data-a="ac-open" data-id="' + esc(a.aid) + '" aria-expanded="' + open + '"><span class="acn">' + I(open ? 'chevd' : 'chev', 'sm') + logoTile(a.name, a.logo, 'width:30px;height:30px;font-size:12px;border-radius:8px;flex:none') + '<span class="ell"><b>' + esc(a.name) + '</b> <span class="small muted">' + a.ps.length + ' project' + (a.ps.length === 1 ? '' : 's') + '</span></span></span>' + acNum(a.inc) + acNum(a.cost) + prof(a.inc, a.cost) + '</button>' +
       (open ? a.ps.map(x => { const po = op.includes(x.c.id), sv = po ? svcBreak(x.c, p) : [];
         return '<button class="acr l1" data-a="ap-open" data-id="' + x.c.id + '" aria-expanded="' + po + '"><span class="acn">' + I(po ? 'chevd' : 'chev', 'sm') + '<span class="ell">' + esc(pname(x.c)) + '</span></span>' + acNum(x.inc) + acNum(x.cost) + prof(x.inc, x.cost) + '</button>' +
           (po ? sv.map(r => '<div class="acr l2"><span class="acn"><span class="ell">' + esc(r.name) + '</span></span>' + acNum(r.inc) + acNum(r.cost) + prof(r.inc, r.cost) + '</div>').join('') + '<div class="acr l2 aclink"><span class="acn"><button class="link small" data-a="acct-open" data-id="' + x.c.id + '">Open project P&amp;L ' + I('chev', 'sm') + '</button></span><span></span><span></span><span></span></div>' : ''); }).join('') : ''); }).join('');
   const ti = sumA(inc), to = sumA(cost);
-  return '<div class="card stack"><div class="row between" style="align-items:baseline"><h2 class="aph">All clients</h2><span class="small muted">Client-linked figures only · ' + perName(p) + '</span></div><div class="actbl"><div class="acr ach"><span>Client</span><span class="num">Total income</span><span class="num">Total expenses</span><span class="num">Estimated profit</span></div>' + (rows || '<p class="muted" style="margin:0;padding:16px 4px">Nothing billed or spent for ' + perName(p) + '.</p>') + '<div class="acr actot"><span><b>Total</b></span><b class="num">' + sneg(ti) + '</b><b class="num">' + sneg(to) + '</b><b class="num' + (ti - to < 0 ? ' neg' : '') + '">' + sneg(ti - to) + '</b></div></div><p class="small muted" style="margin:0">Click a client to see its projects, then a project to see each service.</p></div>';
+  return '<div class="card stack"><div class="row between" style="align-items:baseline"><h2 class="aph">All clients</h2><span class="small muted">Client-linked figures only · ' + perName(p) + '</span></div><div class="actbl"><div class="acr ach"><span>Client</span><span class="num">Total income</span><span class="num">Total expenses</span><span class="num">Estimated profit</span></div>' + (rows || '<p class="muted" style="margin:0;padding:16px 4px">Nothing billed or spent for ' + perName(p) + '.</p>') + '<div class="acr actot"><span><b>Total</b></span><b class="num">' + sneg(ti) + '</b><b class="num">' + sneg(to) + '</b><b class="num' + (ti - to < 0 ? ' neg' : '') + '">' + sneg(ti - to) + '</b></div></div><p class="small muted" style="margin:0">Click a project to see each service.</p></div>';
 }
 const expCat = e => e.cat === 'team' ? 'Team fees' : e.cat === 'vendor' ? 'Vendor fees' : (e.exp.category || 'Other');
 const CAT_ORDER = ['Team fees', 'Vendor fees', 'Marketing & creative', 'Printing', 'Advertising spend', 'Software & tools', 'Transport', 'Other'];
@@ -2432,7 +2432,7 @@ const ACT = {
   'dv-month'(d) { S.dm = +d.m; S.dmc = d.cid; },
   'parts-open'(d) { S.modal = { kind: 'parts', cid: d.cid, m: d.m, id: d.id }; },
   async 'pay-undo'(d) { const r = await api('pay-undo', { m: d.m, id: d.id, part: d.part }, { cid: d.cid, msg: 'Payment taken back.' }); if (r) S.modal = null; },
-  'ac-open'(d) { const o = S.acOpen || []; S.acOpen = o.includes(d.id) ? o.filter(x => x !== d.id) : [...o, d.id]; },
+  'ac-open'(d) { const o = S.acShut || []; S.acShut = o.includes(d.id) ? o.filter(x => x !== d.id) : [...o, d.id]; },
   'ap-open'(d) { const o = S.apOpen || []; S.apOpen = o.includes(d.id) ? o.filter(x => x !== d.id) : [...o, d.id]; },
   'bexp-new'() { S.modal = { kind: 'exp', biz: true }; },
   'bexp-edit'(d) { S.modal = { kind: 'exp', biz: true, id: d.id }; },
