@@ -687,13 +687,13 @@ function acctPage(c) {
   return '<div class="stack acctpg" style="gap:34px"><div class="stack" style="gap:14px">' + head + '</div>' + sec1 + sec2 + sec3 + sec4 + '</div>';
 }
 function expModal(M) {
-  const c = S.clients.find(x => x.id === M.cid), e = M.id && c ? (c.expenses || []).find(x => x.id === M.id) : null, v = (k, d) => esc(e ? e[k] : d || '');
+  const c = S.clients.find(x => x.id === M.cid), e = M.biz ? (S.bizexp || []).find(x => x.id === M.id) || null : M.id && c ? (c.expenses || []).find(x => x.id === M.id) : null, v = (k, d) => esc(e ? e[k] : d || '');
   const cats = ['Marketing & creative', 'Printing', 'Advertising spend', 'Software & tools', 'Transport', 'Other'];
-  return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:520px"><div class="row between"><h2>' + (e ? 'Edit expense' : 'Add an expense') + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
-    (M.pick ? '<div class="field"><label for="ex-cid">Project <span class="req">*</span></label><select id="ex-cid">' + S.clients.map(x => '<option value="' + x.id + '">' + esc(x.company + ' · ' + pname(x)) + '</option>').join('') + '</select></div>' : '') + field('ex-name', 'What it was for', e ? e.name : '', 'text', true) + '<div class="meta"><div class="field"><label for="ex-amt">Amount (S$) <span class="req">*</span></label><input id="ex-amt" type="number" min="0" step="0.01" value="' + v('amount') + '"></div><div class="field"><label for="ex-date">Date <span class="req">*</span></label><input id="ex-date" type="date" value="' + v('date', new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)) + '"></div></div>' +
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:520px"><div class="row between"><h2>' + (e ? 'Edit expense' : M.biz ? 'Add a business expense' : 'Add an expense') + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
+    (M.pick ? '<div class="field"><label for="ex-cid">Project <span class="req">*</span></label><select id="ex-cid">' + S.clients.map(x => '<option value="' + x.id + '">' + esc(x.company + ' · ' + pname(x)) + '</option>').join('') + '<option value="_biz">General business expense (no client)</option></select></div>' : '') + field('ex-name', 'What it was for', e ? e.name : '', 'text', true) + '<div class="meta"><div class="field"><label for="ex-amt">Amount (S$) <span class="req">*</span></label><input id="ex-amt" type="number" min="0" step="0.01" value="' + v('amount') + '"></div><div class="field"><label for="ex-date">Date <span class="req">*</span></label><input id="ex-date" type="date" value="' + v('date', new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)) + '"></div></div>' +
     '<div class="meta"><div class="field"><label for="ex-cat">Category</label><select id="ex-cat">' + cats.map(x => '<option' + ((e ? e.category : cats[0]) === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>' + field('ex-by', 'Paid by', e ? e.paidBy : 'Gioia') + '</div>' +
-    '<div class="field"><span class="lab">Receipt</span>' + (e && e.file && !M.drop ? '<div class="row between"><span class="small">' + I('doc', 'sm') + esc(e.fileName || 'Receipt') + '</span><button class="link small" data-a="exp-dropfile">Remove</button></div>' : '<input type="file" id="ex-file" accept="image/*,application/pdf">') + '</div>' + field('ex-note', 'Note (optional)', e ? e.note : '') +
-    '<div class="row">' + btn('Save expense', 'exp-save') + (e ? btn('Delete', 'exp-del', { id: e.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
+    (M.biz ? '' : '<div class="field"><span class="lab">Receipt</span>' + (e && e.file && !M.drop ? '<div class="row between"><span class="small">' + I('doc', 'sm') + esc(e.fileName || 'Receipt') + '</span><button class="link small" data-a="exp-dropfile">Remove</button></div>' : '<input type="file" id="ex-file" accept="image/*,application/pdf">') + '</div>') + field('ex-note', 'Note (optional)', e ? e.note : '') +
+    '<div class="row">' + btn('Save expense', 'exp-save') + (e ? btn('Delete', M.biz ? 'bexp-del' : 'exp-del', { id: e.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
 }
 /* ---------- Accounts: a short overview, with each detailed list on its own page ----------
    income is recognised in the month it is scheduled (each monthly invoice, one-off services in the month of their invoice);
@@ -742,16 +742,62 @@ function billingPage() {
   if (sub === 'history') return historyPage();
   if (sub === 'deposits') return depositsPage();
   if (sub === 'audit') return auditPage();
-  const p = aPer(), inc = sumA(incomeItems(p)), cost = sumA(costItems(p)), prof = inc - cost, dep = deposAt(p.mode === 'y' ? p.y + '-12' : p.m);
-  const all = S.clients.flatMap(c => rowsFor(c, false)), endK = p.mode === 'y' ? p.y + '-12' : p.m;
-  const billed = sumA(pnlEntries('work').filter(e => e.dir === 'in' && inP(e.k, p))), received = sumA(pnlEntries('cash').filter(e => e.dir === 'in' && inP(e.k, p)));
-  const outstanding = all.filter(r => r.owed > 0 && (r.data.m ? (x => pk(x.y, x.mo))(ym(r.c, r.data.m)) : pkIso(r.due) || '0000') <= endK).reduce((a, r) => a + r.owed, 0);
-  const pl = '<div class="card stack aplcard"><div class="row between" style="align-items:center"><div><h2 class="aph">Overall P&amp;L</h2><p class="muted small" style="margin:2px 0 0">Income and costs for ' + perName(p) + '.</p></div>' + perPicker(false) + '</div><div class="ppgrid"><div class="sbox">' + sumRow('Recognised income', inc, 'asub', { s: 'income' }) + sumRow('Costs', cost, 'asub', { s: 'costs' }) + totRow(prof < 0 ? 'Estimated loss' : 'Estimated profit', prof) + '</div><div class="cside">' + sideNav([['Income by client', 'asub', { s: 'income' }, 'users'], ['Costs by category', 'asub', { s: 'costs' }, 'coins'], ['Project P&amp;L', 'asub', { s: 'projects' }, 'building'], ['View deposits', 'asub', { s: 'deposits' }, 'lock']]) + '</div></div></div>';
-  const money = '<div class="card stack"><h2 class="aph" style="font-size:20px">Money in ' + perName(p) + '</h2><div class="mline">' + [['Billed to clients', billed, 'Invoices scheduled for the period'], ['Received', received, 'Payments that came in'], ['Outstanding', outstanding, 'Unpaid invoices due by the end of the period'], ['Deposits held at ' + endName(p), dep.sec + dep.adv, (dep.sec ? sm(dep.sec) + ' security' : '') + (dep.sec && dep.adv ? ' · ' : '') + (dep.adv ? sm(dep.adv) + ' advance' : '') || 'Not counted as income']].map(([l, v, s]) => '<div><span class="small muted">' + l + '</span><b class="num">' + sm(v) + '</b><span class="small muted">' + s + '</span></div>').join('') + '</div></div>';
+  const p = aPer(), all = S.clients.flatMap(c => rowsFor(c, false)), dep = deposAt(p.mode === 'y' ? p.y + '-12' : p.m);
   const owing = S.fees.reduce((a, f) => a + fx(f).owed, 0), toReview = (S.bills || []).filter(b => ['submitted', 'approved', 'queried'].includes(b.status)).length, unpaid = all.filter(r => r.owed > 0).length;
   const qt = (ic, l, sub2, s) => '<button class="qtile" data-a="asub" data-s="' + s + '">' + I(ic) + '<span><b>' + l + '</b><span class="small muted">' + sub2 + '</span></span>' + I('chev', 'sm') + '</button>';
   const quick = '<div class="grid g3">' + qt('building', 'Client projects', S.clients.length + ' project' + (S.clients.length === 1 ? '' : 's') + ', profit for each', 'projects') + qt('doc', 'Invoices & payments', unpaid + ' unpaid invoice' + (unpaid === 1 ? '' : 's'), 'invoices') + qt('coins', 'Team & vendor fees', sm(owing) + ' owing now', 'fees') + qt('send', 'Team invoices', toReview ? toReview + ' to review or pay' : 'Nothing to review', 'teaminv') + qt('clock', 'Payment history', S.payouts.length + ' payment' + (S.payouts.length === 1 ? '' : 's') + ' to the team', 'history') + qt('receipt', 'Deposits', sm(dep.sec + dep.adv) + ' held at ' + endName(p), 'deposits') + qt('refresh', 'Change history', 'Who changed financial records, and when', 'audit') + qt('download', 'Export for finance', 'Excel workbook for ' + perName(p), 'export') + '</div>';
-  return '<div class="row between"><div><h1>Accounts</h1><p class="muted" style="margin:4px 0 0">Your business finances at a glance.</p></div><div class="row">' + btn(I('download', 'sm') + 'Export for finance', 'acc-xlsx', {}, 'ghost') + btn(I('doc', 'sm') + 'New invoice', 'inv-new') + '</div></div>' + pl + money + quick;
+  return '<div class="row between" style="align-items:flex-end"><div><h1>Accounts</h1><p class="muted" style="margin:4px 0 0">Income and expenses by client.</p></div><div class="row">' + perPicker(false) + btn(I('download', 'sm') + 'Export for finance', 'acc-xlsx', {}, 'ghost') + btn(I('doc', 'sm') + 'New invoice', 'inv-new') + '</div></div>' + clientsCard(p) + catCard(p) + bizCard(p) + '<p class="small muted" style="margin:-6px 0 0">Client profit excludes unassigned business expenses.</p>' + quick;
+}
+/* ---------- Accounts front page: clients → projects → services ---------- */
+const bizList = p => (S.bizexp || []).filter(x => inP(pkIso(x.date), p));
+// one project's income and costs for the period, split by service
+function svcBreak(c, p) {
+  const m = new Map(), add = (id, name, k, v) => { if (!v) return; const r = m.get(id) || { name, inc: 0, cost: 0 }; r[k] += v; m.set(id, r); };
+  c.quote.lines.forEach(l => m.set(l.id, { name: l.name, inc: 0, cost: 0 }));
+  let got = 0;
+  c.invoices.forEach(i => { if (invLocked(c, i.m) || ['void', 'cancelled'].includes(i.status)) return; const x = ym(c, i.m); if (!inP(pk(x.y, x.mo), p)) return;
+    L.invLines(c, i.m, true).forEach(l => { if (l.s) { add(l.s.id, l.name, 'inc', l.amount); got += l.amount; } }); });
+  c.adhoc.forEach(a => { if (a.deposit || ['void', 'cancelled'].includes(a.status) || !inP(pkIso(a.date), p)) return; add(a.s ? a.s.id : 'ah:' + a.id, a.name, 'inc', a.amount); got += a.amount; });
+  const rest = sumA(incomeItems(p, c.id)) - got; if (Math.abs(rest) >= 0.5) add('_adj', 'Discounts and adjustments', 'inc', rest);
+  costItems(p, c.id).forEach(e => {
+    if (e.exp) return add('_exp', 'Project expenses', 'cost', e.amount);
+    const f = e.fee, t = f.kind === 'task' && c.tasks.find(z => z.id === f.taskId), sid = t ? t.svc : f.svc, sv = sid && sid !== '__item' ? ql(c, sid) : null;
+    if (sv) add(sv.id, sv.name, 'cost', e.amount); else add('_item', 'One-off items', 'cost', e.amount);
+  });
+  return [...m.values()].filter(r => r.inc || r.cost);
+}
+const acNum = v => v ? '<span class="num">' + sneg(v) + '</span>' : '<span class="num muted">—</span>';
+function clientsCard(p) {
+  const inc = incomeItems(p), cost = costItems(p), byA = new Map();
+  S.clients.forEach(c => { const i = sumA(inc.filter(e => e.cid === c.id)), o = sumA(cost.filter(e => e.cid === c.id)); if (!i && !o) return;
+    const a = byA.get(c.aid) || { aid: c.aid, name: c.company, logo: c.logo, inc: 0, cost: 0, ps: [] }; a.inc += i; a.cost += o; a.ps.push({ c, inc: i, cost: o }); byA.set(c.aid, a); });
+  const list = [...byA.values()].sort((a, b) => b.inc - a.inc || a.name.localeCompare(b.name)), oa = S.acOpen || [], op = S.apOpen || [];
+  const prof = (i, o) => '<b class="num' + (i - o < 0 ? ' neg' : '') + '">' + sneg(i - o) + '</b>';
+  const rows = list.map(a => { const open = oa.includes(a.aid);
+    return '<button class="acr l0" data-a="ac-open" data-id="' + esc(a.aid) + '" aria-expanded="' + open + '"><span class="acn">' + I(open ? 'chevd' : 'chev', 'sm') + logoTile(a.name, a.logo, 'width:30px;height:30px;font-size:12px;border-radius:8px;flex:none') + '<span class="ell"><b>' + esc(a.name) + '</b> <span class="small muted">' + a.ps.length + ' project' + (a.ps.length === 1 ? '' : 's') + '</span></span></span>' + acNum(a.inc) + acNum(a.cost) + prof(a.inc, a.cost) + '</button>' +
+      (open ? a.ps.map(x => { const po = op.includes(x.c.id), sv = po ? svcBreak(x.c, p) : [];
+        return '<button class="acr l1" data-a="ap-open" data-id="' + x.c.id + '" aria-expanded="' + po + '"><span class="acn">' + I(po ? 'chevd' : 'chev', 'sm') + '<span class="ell">' + esc(pname(x.c)) + '</span></span>' + acNum(x.inc) + acNum(x.cost) + prof(x.inc, x.cost) + '</button>' +
+          (po ? sv.map(r => '<div class="acr l2"><span class="acn"><span class="ell">' + esc(r.name) + '</span></span>' + acNum(r.inc) + acNum(r.cost) + prof(r.inc, r.cost) + '</div>').join('') + '<div class="acr l2 aclink"><span class="acn"><button class="link small" data-a="acct-open" data-id="' + x.c.id + '">Open project P&amp;L ' + I('chev', 'sm') + '</button></span><span></span><span></span><span></span></div>' : ''); }).join('') : ''); }).join('');
+  const ti = sumA(inc), to = sumA(cost);
+  return '<div class="card stack"><div class="row between" style="align-items:baseline"><h2 class="aph">All clients</h2><span class="small muted">Client-linked figures only · ' + perName(p) + '</span></div><div class="actbl"><div class="acr ach"><span>Client</span><span class="num">Total income</span><span class="num">Total expenses</span><span class="num">Estimated profit</span></div>' + (rows || '<p class="muted" style="margin:0;padding:16px 4px">Nothing billed or spent for ' + perName(p) + '.</p>') + '<div class="acr actot"><span><b>Total</b></span><b class="num">' + sneg(ti) + '</b><b class="num">' + sneg(to) + '</b><b class="num' + (ti - to < 0 ? ' neg' : '') + '">' + sneg(ti - to) + '</b></div></div><p class="small muted" style="margin:0">Click a client to see its projects, then a project to see each service.</p></div>';
+}
+const expCat = e => e.cat === 'team' ? 'Team fees' : e.cat === 'vendor' ? 'Vendor fees' : (e.exp.category || 'Other');
+const CAT_ORDER = ['Team fees', 'Vendor fees', 'Marketing & creative', 'Printing', 'Advertising spend', 'Software & tools', 'Transport', 'Other'];
+function catCard(p) {
+  const items = costItems(p), accts = [...new Map(S.clients.map(c => [c.aid, c.company])).entries()].filter(([aid]) => items.some(e => e.c && e.c.aid === aid)).sort((a, b) => a[1].localeCompare(b[1]));
+  const f = accts.some(([aid]) => aid === S.acf) ? S.acf : '', cols = f ? accts.filter(([aid]) => aid === f) : accts, use = items.filter(e => e.c && (!f || e.c.aid === f));
+  const cats = [...new Set(CAT_ORDER.concat(use.map(expCat)))].filter(k => use.some(e => expCat(e) === k)), cell = (k, aid) => sumA(use.filter(e => expCat(e) === k && (!aid || e.c.aid === aid)));
+  const gc = 'grid-template-columns:minmax(150px,1.4fr) repeat(' + (cols.length + (cols.length > 1 ? 1 : 0)) + ',minmax(110px,1fr))', tot = cols.length > 1;
+  const head = '<div class="mxr mxh" style="' + gc + '"><span>Category</span>' + cols.map(([, n]) => '<span class="num ell" title="' + esc(n) + '">' + esc(n) + '</span>').join('') + (tot ? '<span class="num">Total</span>' : '') + '</div>';
+  const body = cats.map(k => '<div class="mxr" style="' + gc + '"><span>' + esc(k) + '</span>' + cols.map(([aid]) => acNum(cell(k, aid))).join('') + (tot ? '<b class="num">' + sneg(cell(k)) + '</b>' : '') + '</div>').join('');
+  const foot = '<div class="mxr mxt" style="' + gc + '"><b>Total</b>' + cols.map(([aid]) => '<b class="num">' + sneg(sumA(use.filter(e => e.c.aid === aid))) + '</b>').join('') + (tot ? '<b class="num">' + sneg(sumA(use)) + '</b>' : '') + '</div>';
+  const pick = '<label class="row small muted" style="gap:8px">Client <select data-acf="1" style="width:auto"><option value="">All clients</option>' + accts.map(([aid, n]) => '<option value="' + esc(aid) + '"' + (aid === f ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>';
+  return '<div class="card stack"><div class="row between" style="align-items:center"><div><h2 class="aph">Expenses by category</h2><p class="muted small" style="margin:2px 0 0">Team and vendor fees, and project expenses, for ' + perName(p) + '.</p></div>' + pick + '</div>' + (cats.length ? '<div class="mxwrap"><div class="mx" style="min-width:' + (170 + 125 * (cols.length + (tot ? 1 : 0))) + 'px">' + head + body + foot + '</div></div>' : '<p class="muted" style="margin:0">No client expenses for ' + perName(p) + '.</p>') + '</div>';
+}
+function bizCard(p) {
+  const l = bizList(p).sort((a, b) => b.date.localeCompare(a.date));
+  const rows = l.map(x => '<button class="bxr" data-a="bexp-edit" data-id="' + x.id + '"><span><b>' + esc(x.name) + '</b><span class="small muted"> · ' + esc(x.category || 'Other') + '</span></span><span class="small muted">' + dshort(x.date) + '</span><span class="num">' + sm(x.amount) + '</span></button>').join('');
+  return '<div class="card stack"><div class="row between" style="align-items:center"><div><h2 class="aph">General business expenses</h2><p class="muted small" style="margin:2px 0 0">Not assigned to a client.</p></div>' + btn(I('plus', 'sm') + 'Add expense', 'bexp-new', {}, 'ghost') + '</div>' + (rows ? '<div class="bxlist">' + rows + '</div>' : '') + '<div class="acr actot bxtot"><span><b>Total</b></span><b class="num">' + sm(sumA(l)) + '</b></div></div>';
 }
 function incomePage() {
   const p = aPer(), items = incomeItems(p), tot = sumA(items), byA = {};
@@ -2238,7 +2284,7 @@ function adopt(st) {
   const goQ = new URLSearchParams(location.search).get('go'); let go = goQ; try { if (goQ) sessionStorage.setItem('go', goQ); else go = sessionStorage.getItem('go'); } catch (e) {}
   if (D.me && ['admin', 'team', 'client'].includes(D.me.role) && go && !S.goDone) { S.goDone = true; try { sessionStorage.removeItem('go'); history.replaceState(history.state, '', location.pathname); } catch (e) {} setTimeout(() => { openGo(go); render(); }, 0); }
   if (!D.me || !['admin', 'team', 'client'].includes(D.me.role)) return;
-  S.brand = D.brand; S.team = D.team || []; S.catalogue = D.catalogue || []; S.clients = D.clients || []; S.accounts = D.accounts || []; S.payouts = D.payouts || []; S.fees = D.fees || []; S.feed = (D.feed || []).map(e => personal(e)); S.nextQuote = D.nextQuote || 0; S.invFormat = D.invFormat || ''; S.templates = D.templates || []; S.prepTemplates = D.prepTemplates || []; S.bills = D.bills || []; S.myBank = D.myBank || null; S.myPay = D.myPay || '';
+  S.brand = D.brand; S.team = D.team || []; S.catalogue = D.catalogue || []; S.clients = D.clients || []; S.accounts = D.accounts || []; S.payouts = D.payouts || []; S.fees = D.fees || []; S.feed = (D.feed || []).map(e => personal(e)); S.nextQuote = D.nextQuote || 0; S.invFormat = D.invFormat || ''; S.templates = D.templates || []; S.prepTemplates = D.prepTemplates || []; S.bills = D.bills || []; S.bizexp = D.bizexp || []; S.myBank = D.myBank || null; S.myPay = D.myPay || '';
   S.clients.forEach(c => { c.adhoc = c.adhoc || []; c.extra = c.extra || []; c.files = c.files || []; c.tasks.forEach(t => { t.desc = t.desc || ''; t.due = t.due || ''; t.history = t.history || []; t.comments = t.comments || []; t.files = t.files || []; }); });
   if (/signin=failed/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) {}
   S.role = D.me.role === 'client' ? 'client' : 'admin'; S.me = D.me.id || '';
@@ -2386,6 +2432,11 @@ const ACT = {
   'dv-month'(d) { S.dm = +d.m; S.dmc = d.cid; },
   'parts-open'(d) { S.modal = { kind: 'parts', cid: d.cid, m: d.m, id: d.id }; },
   async 'pay-undo'(d) { const r = await api('pay-undo', { m: d.m, id: d.id, part: d.part }, { cid: d.cid, msg: 'Payment taken back.' }); if (r) S.modal = null; },
+  'ac-open'(d) { const o = S.acOpen || []; S.acOpen = o.includes(d.id) ? o.filter(x => x !== d.id) : [...o, d.id]; },
+  'ap-open'(d) { const o = S.apOpen || []; S.apOpen = o.includes(d.id) ? o.filter(x => x !== d.id) : [...o, d.id]; },
+  'bexp-new'() { S.modal = { kind: 'exp', biz: true }; },
+  'bexp-edit'(d) { S.modal = { kind: 'exp', biz: true, id: d.id }; },
+  async 'bexp-del'(d) { const r = await api('bexp-del', { id: d.id }, { msg: 'Expense removed.' }); if (r) S.modal = null; },
   'exp-new2'() { S.modal = { kind: 'exp', cid: S.afc || '', pick: !S.afc }; },
   'exp-edit2'(d) { S.modal = { kind: 'exp', cid: d.cid, id: d.id }; },
   'acc-xlsx'() { const w = financeWorkbook(), u = URL.createObjectURL(w.blob), a = document.createElement('a'); a.href = u; a.download = 'Gioia accounts ' + w.name + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000); toast('Exported the accounts for ' + w.name + '. Send the file to your finance team.'); return 'skip'; },
@@ -2397,7 +2448,8 @@ const ACT = {
   'exp-dropfile'() { S.modal.drop = true; },
   async 'exp-del'(d) { const r = await api('exp-del', { id: d.id }, { msg: 'Expense removed.' }); if (r) { S.modal = null; S.expSel = ''; } },
   async 'exp-save'() {
-    const M = S.modal; if (M.pick) M.cid = val('ex-cid'); const fi = document.getElementById('ex-file'), f = fi && fi.files[0], p = { id: M.id || '', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), paidBy: val('ex-by'), note: val('ex-note'), dropFile: !!M.drop };
+    const M = S.modal; if (M.pick) M.cid = val('ex-cid'); if (M.cid === '_biz') { M.biz = true; M.cid = ''; }
+    if (M.biz) { const r = await api('bexp-save', { id: M.id || '', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), paidBy: val('ex-by'), note: val('ex-note') }, { msg: M.id ? 'Expense saved.' : 'Expense added.' }); if (r) S.modal = null; return; } const fi = document.getElementById('ex-file'), f = fi && fi.files[0], p = { id: M.id || '', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), paidBy: val('ex-by'), note: val('ex-note'), dropFile: !!M.drop };
     if (f) { if (f.size > 25 * 1024 * 1024) { toast('That receipt is over 25 MB.'); return; } try { const r = await fetch('/api/receipt-upload?cid=' + encodeURIComponent(M.cid) + '&name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f }), j = await r.json(); if (j.error) { toast(j.error); return; } p.file = j.fileId; p.fileName = f.name; } catch (er) { toast('The receipt did not upload. Check your connection and try again.'); return; } }
     const r = await api('exp-save', p, { msg: M.id ? 'Expense saved.' : 'Expense added.', cid: M.cid }); if (r) { S.modal = null; if (!M.id) { const c = S.clients.find(x => x.id === M.cid), last = c && (c.expenses || []).slice(-1)[0]; if (last) S.expSel = last.id; } }
   },
@@ -2661,6 +2713,7 @@ document.addEventListener('change', async e => {
   else if (d.mtwho) { S.mtWho = e.target.value; }
   else if (d.fe) { const x = S.drawer.draft; syncFee(); if (d.fe === 'repeat') x.repeat = e.target.checked; else if (!['amount', 'pct'].includes(d.fe)) x[d.fe] = e.target.value; if (d.fe === 'cid') { x.svc = ''; x.m = 1; x.taskId = ''; x.stage = ''; } if (d.fe === 'svc') x.m = 1; if (d.fe === 'taskId') x.stage = ''; if (d.fe === 'amount') return; }
   else if (d.acs !== undefined && e.target.dataset.acs) { S.acs = e.target.value; }
+  else if (e.target.dataset.acf !== undefined) { S.acf = e.target.value; }
   else if (e.target.dataset.apsel) { const p = aPer(); if (p.mode === 'y') p.y = e.target.value; else p.m = e.target.value; }
   else if (e.target.dataset.ppa) { const x = S.clients.find(c => c.aid === e.target.value); if (x) S.cid = x.id; }
   else if (e.target.dataset.ist !== undefined && e.target.dataset.ist) { S.ist = e.target.value; }
