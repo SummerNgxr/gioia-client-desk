@@ -1001,3 +1001,4 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
 .pfc input:checked+span{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
 .pfc input:checked+span::before{content:'✓ ';font-weight:700}
 .pfc input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.calchip .tilelogo{display:inline-grid!important;place-items:center}.calchip .tilelogo img{width:100%;height:100%;object-fit:contain}

@@ -758,8 +758,8 @@ function calLayers() { if (!S.calL) S.calL = { appt: true, pub: true, due: true 
 function calMonth() { if (!S.calM) S.calM = TODAY.slice(0, 7); return S.calM; }
 const calShift = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const hm = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? 'am' : 'pm'); };
-function calEvents(cs) {
-  const cl = S.role === 'client', L0 = calLayers(), out = [];
+function calEvents(cs, every) {
+  const cl = S.role === 'client', L0 = every ? { appt: true, pub: true, due: true } : calLayers(), out = [];
   cs.forEach(c => {
     if (L0.appt) (c.events || []).forEach(e => out.push({ layer: 'appt', date: e.date, time: e.time || '', title: e.kom, label: e.outlet, c, ev: e, ghost: e.status === 'proposed' }));
     c.tasks.forEach(t => { if (cl && !canSee(c, t)) return;
@@ -770,30 +770,39 @@ function calEvents(cs) {
 }
 function calChip(e, multi, big) {
   const d = e.ev ? { a: 'ev-open', id: e.ev.id, cid: e.c.id } : { a: 'task', id: e.t.id, cid: e.c.id }, cl = S.role === 'client';
-  const who = multi ? '<span class="calco">' + esc(e.c.company) + '</span>' : '', lab = e.label || (e.ghost && !big) ? '<span class="callab">' + (e.ghost && !big ? '<i>Proposed</i>' + (e.label ? ' · ' : '') : '') + esc(e.label || '') + '</span>' : '';
+  const who = multi === 'proj' ? '<span class="calco">' + esc(pname(e.c)) + '</span>' : multi ? '<span class="calco">' + esc(e.c.company) + '</span>' : '', logo = multi && multi !== 'proj' ? logoTile(e.c.company, e.c.logo, 'width:18px;height:18px;font-size:7.5px;border-radius:5px;flex:none;vertical-align:-4px;margin-right:5px') : '', lab = e.label || (e.ghost && !big) ? '<span class="callab">' + (e.ghost && !big ? '<i>Proposed</i>' + (e.label ? ' · ' : '') : '') + esc(e.label || '') + '</span>' : '';
   const confirm = e.ghost && cl ? '<span class="calcf" role="button" data-a="ev-confirm" data-id="' + e.ev.id + '" data-cid="' + e.c.id + '">Confirm</span>' : e.owed && !cl ? '<span class="calcf pubcf" role="button" data-a="t-pub" data-id="' + e.t.id + '" data-cid="' + e.c.id + '" title="Confirm it has been published">' + I('tick', 'sm') + 'Mark published</span>' : '';
   return '<button class="calchip ly-' + e.layer + (e.ghost ? ' ghost' : '') + (e.pub ? ' pubd' : '') + (e.owed ? ' owed' : '') + (e.late ? ' overdue' : '') + (big ? ' big' : '') + '" data-a="' + d.a + '" data-id="' + esc(d.id) + '" data-cid="' + d.cid + '" title="' + esc((e.time ? hm(e.time) + ' ' : '') + e.title + (e.label ? ' · ' + e.label : '') + (e.ghost ? ' · proposed, to confirm' : '')) + '">' +
-    '<span class="calt">' + (e.pub ? I('tick', 'sm') + ' ' : '') + (e.time ? '<b>' + hm(e.time) + '</b> ' : '') + (e.ghost && big ? '<i>Proposed</i> ' : '') + esc(e.title) + '</span>' + (big ? '<span class="calmeta">' + who + lab + (e.layer === 'appt' && e.ev.attendee && member(e.ev.attendee) ? '<span class="callab">' + I('user', 'sm') + esc(member(e.ev.attendee).name.split(' ')[0]) + '</span>' : '') + (e.layer === 'due' ? '<span class="callab">Due</span>' : e.layer === 'pub' ? '<span class="callab">' + (e.pub ? 'Published' : e.owed ? 'Not confirmed yet' : 'Goes live') + '</span>' : '') + '</span>' : lab) + confirm + '</button>';
+    '<span class="calt">' + logo + (e.pub ? I('tick', 'sm') + ' ' : '') + (e.time ? '<b>' + hm(e.time) + '</b> ' : '') + (e.ghost && big ? '<i>Proposed</i> ' : '') + esc(e.title) + '</span>' + (big ? '<span class="calmeta">' + who + lab + (e.layer === 'appt' && e.ev.attendee && member(e.ev.attendee) ? '<span class="callab">' + I('user', 'sm') + esc(member(e.ev.attendee).name.split(' ')[0]) + '</span>' : '') + (e.layer === 'due' ? '<span class="callab">Due</span>' : e.layer === 'pub' ? '<span class="callab">' + (e.pub ? 'Published' : e.owed ? 'Not confirmed yet' : 'Goes live') + '</span>' : '') + '</span>' : lab) + confirm + '</button>';
 }
 /* scope: 'all' (sidebar, every client), 'project' (one project), 'client' (the client's own projects) */
 function calendarHtml(scope, c0) {
   const cl = S.role === 'client', staffer = !cl, accts = [...new Map(S.clients.map(c => [c.aid, c.company])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  if (scope === 'all' && S.calC && !accts.some(([a]) => a === S.calC)) S.calC = '';
-  const cs = scope === 'project' ? [c0] : scope === 'all' && S.calC ? S.clients.filter(c => c.aid === S.calC) : S.clients;
-  const multi = scope === 'all' && !S.calC, ym = calMonth(), L0 = calLayers(), agenda = calNarrow() || S.calMode === 'agenda', vis = cs.some(c => c.hasVisits);
-  const evs = calEvents(cs).filter(e => vis || e.layer !== 'appt'), inM = evs.filter(e => e.date.startsWith(ym));
+  // what is shown: admin and team pick all projects, one client's projects, or one project; a client with several projects picks one or all
+  if (S.calC && !/^[ap]:/.test(S.calC)) S.calC = 'a:' + S.calC;
+  const fsel = scope === 'all' ? S.calC || '' : scope === 'client' ? S.calP || '' : '';
+  let cs = scope === 'project' ? [c0] : fsel.startsWith('p:') ? S.clients.filter(c => c.id === fsel.slice(2)) : fsel.startsWith('a:') ? S.clients.filter(c => c.aid === fsel.slice(2)) : S.clients;
+  if (!cs.length) { cs = S.clients; if (scope === 'all') S.calC = ''; else S.calP = ''; }
+  const nAcc = new Set(cs.map(c => c.aid)).size, multi = scope === 'project' ? false : nAcc > 1 ? 'acct' : cs.length > 1 ? 'proj' : false;
+  const ym = calMonth(), agenda = calNarrow() || S.calMode === 'agenda', vis = cs.some(c => c.hasVisits);
+  // only the layers that mean something for these projects are offered
+  const anyE = calEvents(cs, true), rel = { appt: vis, pub: anyE.some(e => e.layer === 'pub'), due: staffer || anyE.some(e => e.layer === 'due') }, L0 = Object.assign({}, calLayers());
+  Object.keys(rel).forEach(k => { if (!rel[k]) L0[k] = false; });
+  const evs = calEvents(cs).filter(e => rel[e.layer]), inM = evs.filter(e => e.date.startsWith(ym));
   const [y, m] = ym.split('-').map(Number), first = new Date(y, m - 1, 1), title = MONTHS[m - 1] + ' ' + y;
-  const layers = '<div class="callayers">' + CAL_L.filter(([k]) => vis || k !== 'appt').map(([k, l]) => '<label class="cally ' + k + '"><input type="checkbox" data-callay="' + k + '"' + (L0[k] ? ' checked' : '') + '><span class="dot"></span>' + l + '</label>').join('') + '</div>';
+  const layers = '<div class="callayers">' + CAL_L.filter(([k]) => rel[k]).map(([k, l]) => '<label class="cally ' + k + '"><input type="checkbox" data-callay="' + k + '"' + (L0[k] ? ' checked' : '') + '><span class="dot"></span>' + l + '</label>').join('') + '</div>';
   const nav = '<div class="row calnav" style="gap:6px;flex-wrap:nowrap"><button class="iconbtn" data-a="cal-m" data-n="-1" aria-label="Previous month">' + I('back', 'sm') + '</button><b class="calttl">' + title + '</b><button class="iconbtn" data-a="cal-m" data-n="1" aria-label="Next month">' + I('chev', 'sm') + '</button>' + (ym !== TODAY.slice(0, 7) ? '<button class="link small" data-a="cal-m" data-n="0">Today</button>' : '') + '</div>';
   const modes = calNarrow() ? '' : '<div class="seg pseg"><button data-a="cal-mode" data-m="month" aria-pressed="' + !agenda + '">Month</button><button data-a="cal-mode" data-m="agenda" aria-pressed="' + agenda + '">Agenda</button></div>';
-  const pick = scope === 'all' ? '<select data-calc="1" aria-label="Client" style="width:auto"><option value="">All clients</option>' + accts.map(([a, n]) => '<option value="' + esc(a) + '"' + (a === S.calC ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' : '';
+  const byAcc = accts.map(([aid, n]) => [aid, n, S.clients.filter(c => c.aid === aid)]);
+  const pick = scope === 'all' ? '<select data-calc="1" aria-label="Client and project" style="width:auto;max-width:320px"><option value="">All clients and projects</option>' + byAcc.map(([aid, n, ps]) => '<optgroup label="' + esc(n) + '">' + (ps.length > 1 ? '<option value="a:' + esc(aid) + '"' + (fsel === 'a:' + aid ? ' selected' : '') + '>All ' + esc(n) + ' projects</option>' : '') + ps.map(c => '<option value="' + (ps.length > 1 ? 'p:' + c.id : 'a:' + esc(aid)) + '"' + (fsel === 'p:' + c.id || (ps.length === 1 && fsel === 'a:' + aid) ? ' selected' : '') + '>' + esc(ps.length > 1 ? pname(c) : n + ' · ' + pname(c)) + '</option>').join('') + '</optgroup>').join('') + '</select>'
+    : scope === 'client' && S.clients.length > 1 ? '<select data-calp="1" aria-label="Project" style="width:auto;max-width:300px"><option value="">All projects</option>' + S.clients.map(c => '<option value="p:' + c.id + '"' + (fsel === 'p:' + c.id ? ' selected' : '') + '>' + esc(pname(c)) + '</option>').join('') + '</select>' : '';
   const add = staffer && vis ? btn(I('plus', 'sm') + 'Add visit', 'ev-new', scope === 'project' ? { cid: c0.id } : {}, 'ghost') : '';
   const sub = '<button class="link small row" style="gap:6px" data-a="cal-sub">' + I('cal', 'sm') + 'Add to Google Calendar</button>';
   // the confirmation queue: proposed times waiting for the client, from any month
   const waiting = !vis ? [] : cs.flatMap(c => (c.events || []).filter(e => e.status === 'proposed' && e.date >= TODAY).map(e => ({ c, e })));
   const groups = [...new Map(waiting.map(w => [w.e.gid || w.e.id, waiting.filter(z => (z.e.gid || z.e.id) === (w.e.gid || w.e.id))])).values()];
   const queue = groups.length ? '<div class="card stack calq"><div class="row between"><h3 style="margin:0">' + (cl ? 'Please confirm a time' : 'Waiting for the client to confirm') + '</h3><span class="small muted">' + groups.length + ' visit' + (groups.length === 1 ? '' : 's') + '</span></div>' + groups.map(g => { const e = g[0].e;
-    return '<div class="calqg"><div><b>' + esc(e.kom) + '</b>' + (e.outlet ? ' <span class="muted">· ' + esc(e.outlet) + '</span>' : '') + (multi || (cl && S.clients.length > 1) ? ' <span class="small muted">· ' + esc(g[0].c.company + (cl ? ' · ' + pname(g[0].c) : '')) + '</span>' : '') + '</div><div class="row" style="gap:8px">' + g.map(({ c, e: z }) => cl ? '<button class="calslot" data-a="ev-confirm" data-id="' + z.id + '" data-cid="' + c.id + '">' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') + '<span>Confirm</span></button>' : '<button class="calslot st" data-a="ev-open" data-id="' + z.id + '" data-cid="' + c.id + '">' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') + '</button>').join('') + '</div></div>'; }).join('') + '</div>' : '';
+    return '<div class="calqg"><div><b>' + esc(e.kom) + '</b>' + (e.outlet ? ' <span class="muted">· ' + esc(e.outlet) + '</span>' : '') + (multi ? ' <span class="small muted">· ' + esc(multi === 'proj' ? pname(g[0].c) : g[0].c.company) + '</span>' : '') + '</div><div class="row" style="gap:8px">' + g.map(({ c, e: z }) => cl ? '<button class="calslot" data-a="ev-confirm" data-id="' + z.id + '" data-cid="' + c.id + '">' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') + '<span>Confirm</span></button>' : '<button class="calslot st" data-a="ev-open" data-id="' + z.id + '" data-cid="' + c.id + '">' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') + '</button>').join('') + '</div></div>'; }).join('') + '</div>' : '';
   let body;
   if (agenda) {
     const days = [...new Set(inM.map(e => e.date))];
@@ -1129,7 +1138,9 @@ Add team members on the Team page with their Google email; they get a welcome em
 - **Postpone task** (left) moves a monthly task to a later month. **Send reminder** (right) nudges whoever it is waiting on.
 - **Reassigning:** the old and new person are both emailed. You choose whether the fee moves.`],
     ['Calendar', `One calendar with three layers you switch on and off: **Appointments** (visits), **Publishing** (when content goes live) and **Deadlines** (due dates). All are on to start with; click one to hide it.
-- **Where:** Calendar in the menu (all clients, filter by client), the Calendar tab on each project, and the client's own Calendar tab.
+- **Where:** Calendar in the menu, the Calendar tab on each project, and the client's own Calendar tab. In the menu's calendar, choose all clients and projects, all of one client's projects, or a single project. Each entry shows the client's logo.
+- **Which layers show:** only the ones that apply. Appointments appear only where a project has visits, and a client sees only the layers that have something for them.
+- **Clients with several projects** can view one project or all of them.
 - **Posting dates:** on a task, set Goes live and tick every platform it posts on. That puts it on the Publishing layer.
 - **Published:** once a post is up, click Mark published on it in the calendar, or Mark as published on the task. It turns solid green with a tick. Past posts not yet confirmed show in amber. A completed task is not the same as published.
 - **Visits:** tick **Includes visits** on the service in the Service catalogue first. Then Add visit: who is visiting (KOM), outlet, who from Gioia is attending.
@@ -1189,7 +1200,7 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 - Step lists can be reused from Templates.
 - **Undo** sits beside the last completed step; a reason is required.
 - **Activity timeline** at the bottom of each task shows steps, files, comments and changes.`],
-    ['Calendar', `- **Calendar** in the menu shows your projects. Layers start on: Appointments (visits), Publishing (posting dates) and Deadlines. Click one to hide it.
+    ['Calendar', `- **Calendar** in the menu shows your projects; choose all of them, one client's, or a single project. Each entry shows the client's logo. Layers start on: Appointments (visits), Publishing (posting dates) and Deadlines. Click one to hide it.
 - **Posting dates:** on a task, set Goes live and tick every platform it posts on.
 - **Published:** once it's up, click Mark published on the calendar entry (or Mark as published on the task). Amber entries are past their date and not confirmed yet.
 - **Visits** appear only on projects with a visit service. Add visit, then choose Booked, or Proposed to send the KOM's offered times for the client to confirm. Faded entries are still waiting for the client.
@@ -2059,7 +2070,7 @@ window.addEventListener('popstate', e => { const st = e.state; if (!st || !st.ap
 const TOURS = {
   portal: [
     ['[data-t="overview"]', 'Start here', 'Anything waiting for you, such as a draft to send or work to approve, shows on your Overview, with a count beside it.'],
-    ['[data-t="calendar"]', 'Calendar', 'When your content goes live, your due dates, and any visits. Tap a label at the top to hide or show it. If we propose visit times, tap Confirm on the one that suits you. You can also add it to your Google Calendar.'],
+    ['[data-t="calendar"]', 'Calendar', 'When your content goes live, your due dates, and any visits. Tap a label at the top to hide or show it, and if you have more than one project, choose one or all. If we propose visit times, tap Confirm on the one that suits you. You can also add it to your Google Calendar.'],
     ['[data-t="workspaces"]', 'Deliverables', 'Deliverables are grouped by service, one set for every month. Each month\'s deliverables unlock once that month\'s invoice is paid, or as set out in your contract.'],
     ['[data-t="tasks"]', 'Tasks', 'Every task and where it stands. Open one to review, approve, ask for changes, comment or upload files.'],
     ['[data-t="files"]', 'Files', 'Everything shared between you and Gioia, sorted into folders.'],
@@ -2572,7 +2583,7 @@ const ACT = {
   async 't-pub'(d) { await api('t-published', { id: d.id, undo: !!d.undo }, { cid: d.cid || S.cid, msg: d.undo ? 'Marked as not published yet.' : 'Marked as published.' }); },
   'cal-m'(d) { S.calM = +d.n ? calShift(calMonth(), +d.n) : TODAY.slice(0, 7); },
   'cal-mode'(d) { S.calMode = d.m; },
-  'ev-new'(d) { if (S.role === 'client') return 'skip'; const ok = S.clients.filter(c => c.hasVisits && (!S.calC || c.aid === S.calC)); if (!ok.length) { toast('No project has a service with visits. Tick "Includes visits" on the service in the Service catalogue.'); return 'skip'; } const cid = d.cid || (ok.some(c => c.id === S.cid) && S.view === 'client' && S.cid) || ok[0].id; S.modal = { kind: 'ev', cid, fixed: !!d.cid, date: d.date || '' }; },
+  'ev-new'(d) { if (S.role === 'client') return 'skip'; const f = S.calC || '', ok = S.clients.filter(c => c.hasVisits && (!f || (f.startsWith('p:') ? c.id === f.slice(2) : c.aid === f.slice(2)))); if (!ok.length) { toast('No project has a service with visits. Tick "Includes visits" on the service in the Service catalogue.'); return 'skip'; } const cid = d.cid || (ok.some(c => c.id === S.cid) && S.view === 'client' && S.cid) || ok[0].id; S.modal = { kind: 'ev', cid, fixed: !!d.cid, date: d.date || '' }; },
   'ev-open'(d) { S.modal = { kind: 'ev', cid: d.cid, id: d.id, fixed: true }; },
   'ev-st'(d) { evSync(); S.modal.status = d.s; if (d.s === 'confirmed') S.modal.slots = S.modal.slots.slice(0, 1); },
   'ev-slot-add'() { evSync(); S.modal.slots.push({ date: '', time: '' }); },
@@ -2861,6 +2872,7 @@ document.addEventListener('change', async e => {
   else if (d.acs !== undefined && e.target.dataset.acs) { S.acs = e.target.value; }
   else if (d.callay) { calLayers()[d.callay] = e.target.checked; }
   else if (d.calc !== undefined) { S.calC = e.target.value; }
+  else if (d.calp !== undefined) { S.calP = e.target.value; }
   else if (d.calpost) { const t = (client() || { tasks: [] }).tasks.find(z => z.id === d.calpost), dt = document.getElementById('tp-date'), pf = [...document.querySelectorAll('.tp-pf:checked')].map(z => z.value).join(', '); if (!dt || !dt.value) { if (e.target.type === 'checkbox') { toast('Choose the go-live date first.'); e.target.checked = false; return; } } await api('t-post', { id: d.calpost, date: dt ? dt.value : '', platform: pf }, { msg: dt && dt.value ? 'Go-live date saved.' : 'Go-live date cleared.' }); }
   else if (e.target.dataset.acf !== undefined) { S.acf = e.target.value; }
   else if (e.target.dataset.apsel) { const p = aPer(); if (p.mode === 'y') p.y = e.target.value; else p.m = e.target.value; }
