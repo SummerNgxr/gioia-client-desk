@@ -74,9 +74,12 @@
   const freeWs = s => !!s && (s.billing === 'general' || s.billing === 'prep');
   /* contracts paid upfront in part (say 50% now, 50% at the end) can open every committed month once the first payment is in */
   const firstPaid = c => { const di = depositInv(c), i1 = c.invoices.find(i => i.m === 1); return !!((di && di.status === 'paid') || (i1 && i1.status === 'paid')); };
-  const monthOpen = (c, m) => { const i = c.invoices.find(z => z.m === m); return !!i && (i.status === 'paid' || covered(c, m) || (!!c.quote.unlockAll && m >= 1 && m <= c.quote.committed && firstPaid(c))); };
+  /* paying one month also opens the month after it, for the pre-planning work */
+  const paidOrCovered = (c, m) => { const i = c.invoices.find(z => z.m === m); return !!i && (i.status === 'paid' || covered(c, m)); };
+  const aheadOpen = (c, m) => m > 1 && !invLocked(c, m) && c.invoices.some(z => z.m === m) && paidOrCovered(c, m - 1);
+  const monthOpen = (c, m) => { const i = c.invoices.find(z => z.m === m); return !!i && (i.status === 'paid' || covered(c, m) || aheadOpen(c, m) || (!!c.quote.unlockAll && m >= 1 && m <= c.quote.committed && firstPaid(c))); };
   const allOpen = (c, t) => !!c.quote.unlockAll && !t.adhoc && t.m >= 1 && t.m <= c.quote.committed && firstPaid(c);
-  const taskOpen = (c, t) => { if (t.svc === 'general') return true; if (t.svc === 'prep') return c.prep === 'open'; if (allOpen(c, t)) return true; const i = t.adhoc ? adhocOf(c, t.adhoc) : inv(c, t.m); return !!i && (i.status === 'paid' || (!t.adhoc && covered(c, t.m))); };
+  const taskOpen = (c, t) => { if (t.svc === 'general') return true; if (t.svc === 'prep') return c.prep === 'open'; if (allOpen(c, t)) return true; const i = t.adhoc ? adhocOf(c, t.adhoc) : inv(c, t.m); return !!i && (i.status === 'paid' || (!t.adhoc && (covered(c, t.m) || aheadOpen(c, t.m)))); };
   /* a month fully covered by a paid deposit counts as paid */
   const covered = (c, m) => { const di = depositInv(c); return !!di && di.status === 'paid' && depositCut(c, m) > 0 && invTotal(c, m) <= 0; };
   /* a quotation the client can see in the portal before any work opens */

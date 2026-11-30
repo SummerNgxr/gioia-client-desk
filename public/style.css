@@ -1063,3 +1063,7 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
 .doc .adsr span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .doc .adsr.b{font-weight:600}
 .doc .adsr.m{color:#6b6b6b}
+.adstats.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.adlab{display:flex;flex-direction:column;gap:4px;flex:0 0 180px}.adlab input{width:100%}
+.adform label{display:flex;flex-direction:column;gap:4px}
+.adform label input{flex:none!important;height:auto}
