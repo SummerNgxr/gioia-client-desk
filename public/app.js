@@ -96,7 +96,7 @@ function nextStep(t) {
 const S = {
   role: 'admin', me: '', view: 'mytasks', cid: '', ctab: 'overview', ws: null, wm: 1, mode: 'list', ifilter: 'all', qtab: 'invoices', ptab: 'overview',
   drawer: null, modal: null, menu: null, q: '', toast: null, drag: null, nextQuote: 0, tid: null, back: null, confirm: null, mtg: '', mtq: '', mtClient: '', mtScope: 'me', mtMode: (() => { try { return localStorage.getItem('mtMode') || 'simple'; } catch (e) { return 'simple'; } })(), mtFilters: false, pws: '', ptg: '',
-  wsOpen: [], billOpen: [], fOpen: [], fees: [], acq: '', acs: '', afq: '', afs: '', init: false,
+  wsOpen: [], billOpen: [], fOpen: [], fees: [], acq: '', acs: '', afq: '', afs: 'owed', init: false,
   brand: { mark: 'GIOIA' }, team: [], catalogue: [], clients: [], accounts: [], payouts: [], feed: [], showArchived: false, invFormat: '', templates: []
 };
 const acct = id => S.accounts.find(a => a.id === id);
@@ -1018,19 +1018,19 @@ function invoicesPage() {
     '<div class="card ftable"><div class="ivr2 ivh"><span>Client and project</span><span>Invoice</span><span>Due</span><span class="right">Amount</span><span class="right">Paid</span><span class="right">Outstanding</span><span>Status</span><span></span></div>' + (list.map(row).join('') || '<p class="muted" style="margin:0;padding:16px 22px">No invoices match.</p>') + '</div>';
 }
 function feesPage() {
-  const fq = (S.afq || '').toLowerCase(), fc = S.afc || '';
-  const fees = S.fees.filter(f => (!fc || f.cid === fc) && (!fq || ((member(f.member) || {}).name + ' ' + feeWhere(f).label + ' ' + cname(feeWhere(f).c)).toLowerCase().includes(fq)) && feeMatch(f, S.afs));
+  const fq = (S.afq || '').toLowerCase(), fc = S.afc || '', afs = S.afs || '';
+  const fees = S.fees.filter(f => (!fc || f.cid === fc) && (!fq || ((member(f.member) || {}).name + ' ' + feeWhere(f).label + ' ' + cname(feeWhere(f).c)).toLowerCase().includes(fq)) && feeMatch(f, afs));
   const card = p => '<div class="card stack paycard"><div class="row" style="flex-wrap:nowrap">' + avatar(p.m.id, 'lg') + '<span><b style="font:600 18px var(--display)">' + esc(p.m.name) + '</b>' + (isVen(p.m) ? '<br><span class="small muted">Vendor' + (p.m.company ? ' · ' + esc(p.m.company) : '') + '</span>' : '') + '</span></div><div class="row between"><span class="muted small">Owing now</span><b class="num" style="font:600 22px var(--display)">' + sm(p.owed) + '</b></div><div class="row between small muted"><span>Not earned yet</span><span class="num">' + sm(p.up) + '</span></div>' + (p.bills.length ? '<span class="small muted" style="margin-bottom:-4px">' + p.bills.map(b => 'Invoice ' + esc(b.no) + ' · ' + sm(b.total)).join('<br>') + '</span>' : '')  + '<div class="pcbtns">' + (p.bills.length === 1 ? btn(I('doc', 'sm') + 'View invoice', 'bill-view', { id: p.bills[0].id }, 'ghost') : p.bills.length > 1 ? btn(I('doc', 'sm') + p.bills.length + ' invoices', 'payout-open', { member: p.m.id }, 'ghost') : '') + btn(I('coins', 'sm') + 'Record payment', p.bills.length === 1 && !p.rest ? 'bill-pay-open' : 'payout-open', p.bills.length === 1 && !p.rest ? { id: p.bills[0].id } : { member: p.m.id }, p.owed ? '' : 'ghost', !p.owed) + '</div>' + '</div>';
   const people = S.team.map(m => { const mine = S.fees.filter(f => f.member === m.id), owed = mine.reduce((a, f) => a + fx(f).owed, 0), up = mine.reduce((a, f) => a + Math.max(0, f.amount - fx(f).earned), 0); return { m, owed, up, n: mine.length, bills: (S.bills || []).filter(b => b.member === m.id && ['submitted', 'approved', 'queried'].includes(b.status)), rest: mine.reduce((a, f) => a + Math.max(0, fx(f).owed - billedFor(f)), 0) }; }).filter(x => x.n && x.owed);
   const openBills = (S.bills || []).filter(b => ['submitted', 'approved', 'queried'].includes(b.status)).sort((a, b) => b.at.localeCompare(a.at)), paidBills = (S.bills || []).filter(b => b.status === 'paid').sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
   const invSec = openBills.length || paidBills.length ? '<div class="row between"><div class="eyebrow" style="margin:0">Invoices from the team</div><button class="link small" data-a="asub" data-s="teaminv">See all</button></div>' + billTable(openBills.concat(paidBills), true) : '';
   // payments go against the invoices people send; fees still owing can be seen with the Owing filter below
   return aHead('Team &amp; vendor fees', 'Pay team members and vendors against the invoices they send. Fees are earned as the work is completed; click a fee for its details.', '', btn(I('plus', 'sm') + 'Add fee', 'fee-new')) + (invSec || '<div class="eyebrow">Invoices from the team</div><p class="muted small" style="margin:0">No invoices from the team yet. When someone sends one, it appears here to view and pay.</p>') + '<div class="eyebrow" style="margin-top:6px">All fees</div>' +
-    '<div class="row afbar"><div class="search">' + I('search') + '<input id="af-q" type="search" data-afq="1" placeholder="Search people or projects…" value="' + esc(S.afq || '') + '" aria-label="Search team fees"></div><select data-afs="1" aria-label="Payment status" style="width:auto"><option value="">All statuses</option><option value="owed"' + (S.afs === 'owed' ? ' selected' : '') + '>Owing</option><option value="upcoming"' + (S.afs === 'upcoming' ? ' selected' : '') + '>Upcoming</option><option value="paid"' + (S.afs === 'paid' ? ' selected' : '') + '>Paid</option></select><select data-afc="1" aria-label="Project" style="width:auto"><option value="">All projects</option>' + S.clients.map(c => '<option value="' + c.id + '"' + (fc === c.id ? ' selected' : '') + '>' + esc(c.company + ' · ' + pname(c)) + '</option>').join('') + '</select></div>' + feeTable(fees, 'admin');
+    '<div class="row afbar"><div class="search">' + I('search') + '<input id="af-q" type="search" data-afq="1" placeholder="Search people or projects…" value="' + esc(S.afq || '') + '" aria-label="Search team fees"></div><select data-afs="1" aria-label="Payment status" style="width:auto"><option value="">All statuses</option><option value="owed"' + (afs === 'owed' ? ' selected' : '') + '>Owing</option><option value="upcoming"' + (afs === 'upcoming' ? ' selected' : '') + '>Upcoming</option><option value="paid"' + (afs === 'paid' ? ' selected' : '') + '>Paid</option></select><select data-afc="1" aria-label="Project" style="width:auto"><option value="">All projects</option>' + S.clients.map(c => '<option value="' + c.id + '"' + (fc === c.id ? ' selected' : '') + '>' + esc(c.company + ' · ' + pname(c)) + '</option>').join('') + '</select></div>' + feeTable(fees, 'admin');
 }
 function teamInvPage() {
   const f = S.billF || 'open', list = (S.bills || []).filter(b => b.status !== 'withdrawn' && (f === 'all' || (f === 'paid' ? b.status === 'paid' : b.status !== 'paid'))).sort((a, b) => (a.status === 'submitted' ? 0 : 1) - (b.status === 'submitted' ? 0 : 1) || b.at.localeCompare(a.at)), n = (S.bills || []).filter(b => ['submitted', 'approved', 'queried'].includes(b.status)).length;
-  return aHead('Team invoices', 'Invoices team members and vendors send Gioia for their earned fees. Approve, ask a question, or mark paid.', '', '<div class="seg">' + [['open', 'To pay' + (n ? ' (' + n + ')' : '')], ['paid', 'Paid'], ['all', 'All']].map(([v, l]) => '<button data-a="bill-filter" data-f="' + v + '" aria-pressed="' + (f === v) + '">' + l + '</button>').join('') + '</div>') + billTable(list, true);
+  return aHead('Team invoices', 'Invoices team members and vendors send Gioia for their earned fees. View them, and record payment once paid.', '', '<div class="seg">' + [['open', 'To pay' + (n ? ' (' + n + ')' : '')], ['paid', 'Paid'], ['all', 'All']].map(([v, l]) => '<button data-a="bill-filter" data-f="' + v + '" aria-pressed="' + (f === v) + '">' + l + '</button>').join('') + '</div>') + billTable(list, true);
 }
 function historyPage() {
   const fc = S.afc || '', tab = S.htab || 'out', ids = fc ? S.fees.filter(f => f.cid === fc).map(f => f.id) : null;
@@ -1217,9 +1217,9 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 - One invoice per project month, plus ad-hoc invoices. Mark as paid records date, method and reference. Part payments show as Partly paid.
 - A deposit used to pay an invoice isn't new income; the invoice it pays is.
 - **Team fees:** Accounts, Team & vendor fees, then Add fee. A monthly sum can be for one service, or for the whole project (leave Service on "Whole project"): then it is earned across that person's tasks in the month, in every service. When it is paid: Pro-rata (per completed task), All tasks done, or As invoiced (in full once the client pays that month's invoice, for scope with no tasks to tick off).
-- **Paying the team:** payments go against the invoices people send. On Accounts, Team & vendor fees, Invoices from the team lists each invoice (made in the portal or their own upload) with View, Approve, Question and Record payment; Record payment records its number, date and file for you. No invoice, no payment. To see what is earned but not invoiced yet, use the Owing filter on All fees. Every payment has View for its invoice.
+- **Paying the team:** payments go against the invoices people send. On Accounts, Team & vendor fees, Invoices from the team lists each invoice (made in the portal or their own upload) with View and Record payment; Record payment records its number, date and file for you. No invoice, no payment. All fees opens on Owing (earned, not paid yet); choose All statuses to see everything. Every payment has View for its invoice.
 - **Changing or deleting a team fee:** Accounts, Team & vendor fees, search for the person or project, tap the fee, then Save fee or Delete. You can also open a fee from a task's Value and cost box, or from the project's page in Accounts (Team fees). Delete is greyed out once part of the fee has been paid; undo that payout first.
-- Team members bill Gioia from Fees & payouts; their invoices arrive in Accounts, Invoices from the team. Approve or Question, then Mark paid after paying.
+- Team members bill Gioia from Fees & payouts; their invoices arrive in Accounts, Team & vendor fees. Pay outside the app, then Record payment.
 - Record a payment pays what's owing without an invoice; fees already invoiced are left out.
 - Project expenses (with receipts) count as costs in the project's P&L.
 - **Accounts** shows every client with income, expenses and estimated profit. Each client lists its projects; click a project for its services. Below: expenses by category per client, and general business expenses.
@@ -1272,7 +1272,6 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
     ['Fees and getting paid', `1. On Fees & payouts, add your payment details (bank account and PayNow).
 2. When fees are ready, click Create invoice and tick the fees to include.
 3. Preview and Send to Gioia, or upload your own invoice with the same number and total.
-- If Gioia has a question, you get an email and the invoice shows it. Reply, or withdraw and resend.
 - You're emailed when your invoice is marked paid; it's listed under Payments to you.`]
   ]
 };
@@ -1335,7 +1334,6 @@ const HELP = {
       ['When is a fee earned?', 'A per-task fee is earned when that task or step is marked done. A monthly sum is earned per completed task, when all your tasks that month are done, or when the client pays that month\'s invoice, as noted on each fee.'],
       ['How do I bill Gioia?', '1. On Fees & payouts, add your payment details (bank account and PayNow). 2. When fees are ready to bill, click Create invoice and tick the fees to include. 3. Preview the invoice and Send to Gioia, or upload your own invoice instead. You can bill at the end of each month or any time.'],
       ['Can I use my own invoice?', 'Yes. When you create the invoice, choose Upload my own invoice and attach a PDF or photo. Use the same invoice number and total as in the form.'],
-      ['What if Gioia has a question about my invoice?', 'You get an email with the question, and the invoice shows it. Reply to Gioia, or withdraw the invoice and send a corrected one.'],
       ['How do I know I have been paid?', 'You get an email when your invoice is marked paid, and the payment is listed under Payments to you.']
     ]]
   ],
@@ -1348,7 +1346,6 @@ const HELP = {
     ['Fees and getting paid', [
       ['When can I bill a fee?', 'A fee can be billed once its task or step is marked done. Fees & payouts shows what is ready to bill.'],
       ['How do I bill Gioia?', '1. On Fees & payouts, add your payment details (bank account and PayNow), or skip this if you upload your own invoice. 2. Click Create invoice and tick the fees to include. 3. Preview the portal\'s invoice and Send to Gioia, or choose Upload my own invoice and attach your PDF.'],
-      ['What if Gioia has a question about my invoice?', 'You get an email with the question, and the invoice shows it. Reply to Gioia, or withdraw the invoice and send a corrected one.'],
       ['How do I know I have been paid?', 'You get an email when your invoice is marked paid, and the payment is listed under Payments to you.']
     ]]
   ],
@@ -1360,7 +1357,7 @@ const HELP = {
     ]],
     ['Paying the team', [
       ['How do team invoices reach me?', 'Team members and vendors bill Gioia from Fees & payouts. Their invoices arrive under Accounts, in Invoices from the team, and you get an email. The number beside Accounts in the menu shows how many are waiting.'],
-      ['How do I pay a team invoice?', 'Open it with View. Approve it, or click Question to send it back with a note. After paying them outside the app, click Mark paid and enter the date. This records the payment against their fees and emails them.'],
+      ['How do I pay a team invoice?', 'Open it with View. After paying them outside the app, click Record payment and enter the payment date. Its invoice number, date and file are recorded for you.'],
       ['Can I still pay someone without an invoice?', 'Yes. Under Team payments, Record a payment pays what is owing. Fees already on an invoice they sent are left out, so nothing is paid twice.']
     ]],
     ['Renewals', [
@@ -1412,7 +1409,7 @@ function nextBillNo() {
 }
 function billTable(list, admin) {
   if (!list.length) return '<p class="muted small" style="margin:0">' + (admin ? 'No invoices from the team yet.' : 'You have not sent Gioia an invoice yet.') + '</p>';
-  const act = b => btn('View', 'bill-view', { id: b.id }, 'quiet') + (admin ? (['submitted', 'queried'].includes(b.status) ? btn('Approve', 'bill-approve', { id: b.id }, 'ghost') : '') + (['submitted', 'approved', 'queried'].includes(b.status) ? btn('Question', 'bill-query-open', { id: b.id }, 'quiet') + btn('Record payment', 'bill-pay-open', { id: b.id }) : '') : (['submitted', 'queried'].includes(b.status) ? btn('Withdraw', 'bill-withdraw', { id: b.id }, 'quiet') : ''));
+  const act = b => btn('View', 'bill-view', { id: b.id }, 'quiet') + (admin ? (['submitted', 'approved', 'queried'].includes(b.status) ? btn('Record payment', 'bill-pay-open', { id: b.id }) : '') : (['submitted', 'queried'].includes(b.status) ? btn('Withdraw', 'bill-withdraw', { id: b.id }, 'quiet') : ''));
   return '<div class="card scroll" style="padding:4px 8px"><table class="tbl billtbl"><thead><tr>' + (admin ? '<th>From</th>' : '') + '<th>Invoice</th><th>Period</th><th class="right">Amount</th><th>Status</th><th></th></tr></thead><tbody>' + list.map(b => { const m = member(b.member);
     return '<tr>' + (admin ? '<td><span class="row" style="gap:8px;flex-wrap:nowrap">' + avatar(b.member) + '<span>' + esc(m ? m.name : b.from.name) + (m && isVendor(m) ? ' <span class="chip">Vendor</span>' : '') + '</span></span></td>' : '') + '<td><b>' + esc(b.no) + '</b><br><span class="small muted">' + dshort(b.date) + (b.file ? ' · ' + I('doc', 'sm') + 'own file' : '') + '</span></td><td class="small">' + esc(b.period || '—') + '<br><span class="muted">' + b.lines.length + ' fee' + (b.lines.length === 1 ? '' : 's') + '</span></td><td class="right num"><b>' + sm(b.total) + '</b></td><td>' + billPill(b) + (b.status === 'queried' && b.query ? '<br><span class="small muted">"' + esc(b.query) + '"</span>' : '') + '</td><td class="right"><div class="row" style="gap:6px;justify-content:flex-end;flex-wrap:nowrap">' + act(b) + '</div></td></tr>'; }).join('') + '</tbody></table></div>';
 }
