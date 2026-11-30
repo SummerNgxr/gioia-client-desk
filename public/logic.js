@@ -145,6 +145,8 @@
     if (!c) return [];
     if (f.kind === 'task') { const t = c.tasks.find(x => x.id === f.taskId); return t ? [t] : []; }
     if (f.kind === 'item') return [];
+    // a monthly fee for the project as a whole: the person's tasks that month across every service
+    if (f.proj) { const all = c.tasks.filter(t => t.m === f.m && t.m >= 1 && !['general', 'prep'].includes(t.svc)), mine = all.filter(t => t.assignee === f.member || (t.stages || []).some(x => x.assignee === f.member)); return mine.length ? mine : all; }
     const s = feeSvc(c, f); if (!s) return [];
     const m = s.adhoc || freeWs(s) ? 0 : s.billing === 'monthly' ? f.m : 1, all = c.tasks.filter(t => t.svc === s.id && t.m === m);
     const mine = all.filter(t => t.assignee === f.member || (t.stages || []).some(x => x.assignee === f.member));

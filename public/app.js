@@ -598,6 +598,7 @@ function feeWhere(f) {
   if (f.kind === 'item') return { c, label: f.item, when: f.reimb ? 'To claim back' : 'One-off item' };
   if (f.kind === 'task') { const t = c.tasks.find(x => x.id === f.taskId), st = t && f.stage !== null && f.stage !== undefined && f.stage !== '' && t.stages ? t.stages[f.stage] : null, s = t ? ql(c, t.svc) : null;
     return { c, t, label: t ? t.title : 'Removed task', step: st ? 'Step ' + (+f.stage + 1) + ': ' + st.title : '', when: (s ? short(s) : '') + (t && mOther(c, t.m) ? ' · ' + mOther(c, t.m) : '') }; }
+  if (f.proj) return { c, label: 'Whole project', when: mOther(c, f.m) || 'This month' };
   const s = f.svc ? ql(c, f.svc) : null;
   return { c, s, label: s ? short(s) : 'Removed deliverable', when: !s ? '' : s.adhoc ? 'Added service' : s.billing === 'once' ? 'One-off' : (mOther(c, f.m) || 'This month') };
 }
@@ -920,7 +921,7 @@ function svcBreak(c, p) {
   costItems(p, c.id).forEach(e => {
     if (e.exp) return add('_exp', 'Project expenses', 'cost', e.amount);
     const f = e.fee, t = f.kind === 'task' && c.tasks.find(z => z.id === f.taskId), sid = t ? t.svc : f.svc, sv = sid && sid !== '__item' ? ql(c, sid) : null;
-    if (sv) add(sv.id, sv.name, 'cost', e.amount); else add('_item', 'One-off items', 'cost', e.amount);
+    if (sv) add(sv.id, sv.name, 'cost', e.amount); else if (f.proj) add('_proj', 'Whole project (team fees)', 'cost', e.amount); else add('_item', 'One-off items', 'cost', e.amount);
   });
   return [...m.values()].filter(r => r.inc || r.cost);
 }
@@ -1211,6 +1212,7 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
     ['Money', `- All amounts are in S$. Income counts in the month it's scheduled for, not when it's paid.
 - One invoice per project month, plus ad-hoc invoices. Mark as paid records date, method and reference. Part payments show as Partly paid.
 - A deposit used to pay an invoice isn't new income; the invoice it pays is.
+- **Team fees:** on the project's Fees tab, Add fee. A monthly sum can be for one service, or for the whole project (leave Service empty): then it is earned across that person's tasks in the month, in every service. To change or delete a fee, click it on the Fees tab and use Save or Delete. A fee with a payment against it can't be deleted until that payout is undone.
 - Team members bill Gioia from Fees & payouts; their invoices arrive in Accounts, Invoices from the team. Approve or Question, then Mark paid after paying.
 - Record a payment pays what's owing without an invoice; fees already invoiced are left out.
 - Project expenses (with receipts) count as costs in the project's P&L.
@@ -1442,15 +1444,15 @@ function wsFeesPanel(c, s, m) {
 }
 function feeDrawer() {
   const d = S.drawer.draft, c = S.clients.find(x => x.id === d.cid), kind = d.kind || 'month';
-  const svcs = c ? wsList(c).filter(x => !freeWs(x)) : [], s = c && kind === 'month' && svcs.find(x => x.id === d.svc), monthly = s && s.billing === 'monthly' && !s.adhoc;
+  const svcs = c ? wsList(c).filter(x => !freeWs(x)) : [], s = c && kind === 'month' && svcs.find(x => x.id === d.svc), monthly = kind === 'month' && (!s || (s.billing === 'monthly' && !s.adhoc));
   const t = c && kind === 'task' && c.tasks.find(x => x.id === d.taskId), base = s ? feeBase(c, s) : 0, amt = kind === 'month' && d.type === 'pct' && s ? Math.round(base * (+d.pct || 0) / 100) : +d.amount || 0;
   const k = !d.isNew ? fx(d) : null;
   const fb = c && (kind === 'task' && t ? L.svcBudget(c, S.fees, t.svc, t.m, d.id) : kind === 'month' && s ? L.svcBudget(c, S.fees, s.id, monthly ? +d.m : (s.adhoc || freeWs(s) ? 0 : 1), d.id) : null);
   const taskOpts = c ? wsList(c).map(w => { const ts = c.tasks.filter(x => x.svc === w.id); if (!ts.length) return ''; return '<optgroup label="' + esc(short(w)) + '">' + ts.map(x => '<option value="' + x.id + '"' + (d.taskId === x.id ? ' selected' : '') + '>' + esc(x.title) + (x.m ? ' · ' + MONTHS[ym(c, x.m).mo].slice(0, 3) : '') + (x.status === 'done' ? ' (completed)' : '') + '</option>').join('') + '</optgroup>'; }).join('') : '';
   return '<div class="scrim" data-a="close-bg"><div class="drawer" role="dialog" aria-label="Team fee"><div class="dhead">' + I('coins') + '<h2>' + (d.isNew ? 'Assign a team fee' : 'Team fee') + '</h2><button class="iconbtn" data-a="close" aria-label="Close">' + I('x') + '</button></div><div class="dbody">' +
-    '<div class="stack" style="gap:8px"><span class="lab">What the fee is for</span><div class="seg" style="align-self:flex-start">' + [['month', 'Monthly sum for a service'], ['task', 'One task or step'], ['item', 'One-off item']].map(([v, l]) => '<button data-a="fee-kind" data-k="' + v + '" aria-pressed="' + (kind === v) + '"' + (!d.isNew && (d.paid || 0) > 0 && kind !== v ? ' disabled' : '') + '>' + l + '</button>').join('') + '</div></div>' +
+    '<div class="stack" style="gap:8px"><span class="lab">What the fee is for</span><div class="seg" style="align-self:flex-start">' + [['month', 'Monthly sum'], ['task', 'One task or step'], ['item', 'One-off item']].map(([v, l]) => '<button data-a="fee-kind" data-k="' + v + '" aria-pressed="' + (kind === v) + '"' + (!d.isNew && (d.paid || 0) > 0 && kind !== v ? ' disabled' : '') + '>' + l + '</button>').join('') + '</div></div>' +
     '<div class="meta"><div class="field"><label for="fe-member">Team member <span class="req">*</span></label><select id="fe-member" data-fe="member"><option value="">Choose…</option>' + teamOpts(d.member, true) + '</select></div><div class="field"><label for="fe-cid">Project <span class="req">*</span></label><select id="fe-cid" data-fe="cid">' + S.clients.map(x => '<option value="' + x.id + '"' + (d.cid === x.id ? ' selected' : '') + '>' + esc(cname(x)) + '</option>').join('') + '</select></div></div>' +
-    (kind === 'month' ? '<div class="meta"><div class="field"><label for="fe-svc">Service <span class="req">*</span></label><select id="fe-svc" data-fe="svc"><option value="">Choose…</option>' + svcs.map(x => '<option value="' + esc(x.id) + '"' + (d.svc === x.id ? ' selected' : '') + '>' + esc(short(x)) + (x.adhoc ? ' (added)' : '') + '</option>').join('') + '</select></div>' +
+    (kind === 'month' ? '<div class="meta"><div class="field"><label for="fe-svc">Service <span class="muted small">(optional)</span></label><select id="fe-svc" data-fe="svc"><option value="">Whole project, no particular service</option>' + svcs.map(x => '<option value="' + esc(x.id) + '"' + (d.svc === x.id ? ' selected' : '') + '>' + esc(short(x)) + (x.adhoc ? ' (added)' : '') + '</option>').join('') + '</select></div>' +
       (monthly ? '<div class="field"><label for="fe-m">Month</label><select id="fe-m" data-fe="m">' + Array.from({ length: c.quote.months }, (_, i) => i + 1).map(x => '<option value="' + x + '"' + (+d.m === x ? ' selected' : '') + '>' + mName(c, x) + '</option>').join('') + '</select></div>' : '') + '</div>' +
       '<div class="stack" style="gap:8px"><span class="lab">When it is paid</span><label class="opt ' + (d.rule !== 'all' ? 'on' : '') + '"><input type="radio" name="fe-rule" data-a="fee-rule" data-r="prorata"' + (d.rule !== 'all' ? ' checked' : '') + '><span><b>Pro-rata</b><br><span class="small muted">Earned per completed task. 3 of 4 tasks done earns three quarters of the fee.</span></span></label><label class="opt ' + (d.rule === 'all' ? 'on' : '') + '"><input type="radio" name="fe-rule" data-a="fee-rule" data-r="all"' + (d.rule === 'all' ? ' checked' : '') + '><span><b>All tasks done</b><br><span class="small muted">Earned in full once all of this person\'s tasks for the month are completed.</span></span></label></div>' : '') +
     (kind === 'task' ? '<div class="field"><label for="fe-task">Task <span class="req">*</span></label><select id="fe-task" data-fe="taskId"><option value="">Choose…</option>' + taskOpts + '</select></div>' + (t && staged(t) ? '<div class="field"><label for="fe-stage">Paid when</label><select id="fe-stage" data-fe="stage"><option value=""' + (d.stage === '' || d.stage === null || d.stage === undefined ? ' selected' : '') + '>The whole task is completed</option>' + t.stages.map((x, i) => '<option value="' + i + '"' + (String(d.stage) === String(i) ? ' selected' : '') + '>Step ' + (i + 1) + ' is completed: ' + esc(x.title) + '</option>').join('') + '</select></div>' : '') : '') +
