@@ -1073,3 +1073,15 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
 .doc .bltbl th:last-child,.doc .bltbl td:last-child{text-align:right;padding-right:12px}
 .afbar{flex-wrap:wrap;gap:8px}.afbar .search{width:280px;max-width:100%}
 @media (max-width:820px){.afbar .search{width:100%;flex:1 1 100%}.afbar select{flex:1 1 140px;min-width:0}}
+.pcbtns{display:flex;gap:8px}.pcbtns .btn{flex:1 1 0;justify-content:center;min-width:0}
+@media (max-width:820px){
+  .billtbl thead{display:none}
+  .billtbl,.billtbl tbody{display:block}
+  .billtbl tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .billtbl tr:last-child{border-bottom:0}
+  .billtbl td{display:block;border:0;padding:0;text-align:left}
+  .billtbl td:first-child{grid-column:1/-1}
+  .billtbl td.right.num{text-align:right}
+  .billtbl td:last-child{grid-column:1/-1}.billtbl td:last-child .row{justify-content:flex-start!important;flex-wrap:wrap!important}
+}
+.pcbtns .btn{white-space:nowrap;font-size:14px;padding-left:10px;padding-right:10px}
