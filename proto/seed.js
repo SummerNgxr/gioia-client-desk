@@ -76,9 +76,11 @@
     // a second project for Yu Cheng, with preparation open before the quotation is accepted
     const r = await run(A, 'q-save', { aid: yc.aid, cid: 'new', name: '2027 Website Redesign', q: { ids: ['web', 'social'], start: '2027-01', months: 3, committed: 3, discount: 0 }, then: 'sent' });
     await run(A, 'prep-start', {}, r.out.cid);
-    // ad spend on Melissa's card for Yu Cheng: two top-ups in November, ready to finalise at month end
-    await run(A, 'ads-topup', { ym: '2026-11', date: '2026-11-03', platform: 'Meta', amount: 400 }, yc.id);
-    await run(A, 'ads-topup', { ym: '2026-11', date: '2026-11-18', platform: 'Meta', amount: 250, note: 'Boost for the Christmas post' }, yc.id);
+    // ad spend for Yu Cheng: October billed and closed with some unspent credit; November billed, spend recorded so far, and top-ups on Melissa's card
+    await run(A, 'ads-bill', { ym: '2026-10', lines: [{ name: 'Meta', amount: 550 }], gst: 'excl', rate: 9 }, yc.id);
+    await run(A, 'ads-spent', { ym: '2026-10', spent: 512.3, close: true, mode: 'deduct' }, yc.id);
+    await run(A, 'ads-topup', { ym: '2026-11', date: '2026-11-03', platform: 'Meta', amount: 300, holder: id('Melissa') }, yc.id);
+    await run(A, 'ads-topup', { ym: '2026-11', date: '2026-11-18', platform: 'Meta', amount: 299.5, holder: id('Melissa'), note: 'Boost for the Christmas post' }, yc.id);
     // a client with KOM visits: a service marked "Includes visits", a booked visit and three proposed times to confirm
     await run(A, 'svc-save', { svc: { name: 'KOM visits and reels', price: 1800, billing: 'monthly', visits: true, bullets: ['Two KOM visits a month at your outlets', 'One reel from each visit, posted on your channels'], tasks: [['KOM visit 1', 'gioia', false], ['Reel from visit 1', 'gioia', true], ['KOM visit 2', 'gioia', false], ['Reel from visit 2', 'gioia', true]] } });
     const kq = await run(A, 'q-save', { aid: 'new', cid: 'new', name: 'KOM Programme', client: { company: 'Hearth Bakery', contact: 'Jolene Lee', email: 'jolene@hearth.example', website: 'hearthbakery.sg' }, q: { ids: [(await st(A)).catalogue.find(z => z.name === 'KOM visits and reels').id, 'social'], start: '2026-11', months: 6, committed: 3, discount: 0 } });
