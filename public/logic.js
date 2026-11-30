@@ -152,9 +152,12 @@
     const mine = all.filter(t => t.assignee === f.member || (t.stages || []).some(x => x.assignee === f.member));
     return mine.length ? mine : all;
   }
+  // the client invoice a fee follows when it is paid "as invoiced": that month's invoice, or the ad hoc invoice of an added service
+  function feeInv(c, f) { if (!c) return null; const s = feeSvc(c, f); if (s && s.adhoc) return adhocOf(c, s.adhoc); return inv(c, f.proj || (s && s.billing === 'monthly') ? f.m : 1); }
   function feeEarned(c, f) {
     if (f.kind === 'item') return f.amount;
     if (f.kind === 'task') { const t = c && c.tasks.find(x => x.id === f.taskId); if (!t) return 0; if (f.stage !== null && f.stage !== undefined && f.stage !== '') { const st = (t.stages || [])[f.stage]; return st && st.done ? f.amount : 0; } return t.status === 'done' ? f.amount : 0; }
+    if (f.rule === 'inv') { const i = feeInv(c, f); return i && (i.status === 'paid' || (i.m && covered(c, i.m))) ? f.amount : 0; }
     const ts = feeTasks(c, f); if (!ts.length) return 0; const d = ts.filter(t => t.status === 'done').length;
     return f.rule === 'all' ? (d === ts.length ? f.amount : 0) : Math.round(f.amount * d / ts.length);
   }
@@ -185,5 +188,5 @@
     out.total = [...out.own, ...out.share].reduce((a, x) => a + x.amount, 0); return out;
   }
   const feeBase = (c, s) => !s ? 0 : s.adhoc ? ((adhocOf(c, s.adhoc) || {}).amount || s.price) : s.price;
-  return { monthOpen, depositCut, depBalance, depSecurity, covered, depUse, depLabel, cleanDeposit, depositAmt, depositInv, contractTotal, MONTHS, pad, clone, money, short, ym, mName, due, ql, adhocOf, invLines, invTotal, inv, invLocked, taskOpen, hasAccess, newTask, buildTasks, acceptQuote, statusOptions, stepGate, needsApproval, STATUS, fkey: f => f.drive || (f.url + '|' + f.at), freeWs, shared, invNo, renewals, renewLines, pseudo, monthKey, rnFrom, taskFromDef, discounts, discLabel, discWhen, cleanDiscounts, schedule, findMember, stageMine, feeSvc, feeTasks, feeEarned, feeOwed, feeState, feeBase, taskValue, svcBudget, taskCost, parseSteps, stepsText, toStages, staged, curStage, syncStage, stepKind, normalizeClient };
+  return { feeInv, monthOpen, depositCut, depBalance, depSecurity, covered, depUse, depLabel, cleanDeposit, depositAmt, depositInv, contractTotal, MONTHS, pad, clone, money, short, ym, mName, due, ql, adhocOf, invLines, invTotal, inv, invLocked, taskOpen, hasAccess, newTask, buildTasks, acceptQuote, statusOptions, stepGate, needsApproval, STATUS, fkey: f => f.drive || (f.url + '|' + f.at), freeWs, shared, invNo, renewals, renewLines, pseudo, monthKey, rnFrom, taskFromDef, discounts, discLabel, discWhen, cleanDiscounts, schedule, findMember, stageMine, feeSvc, feeTasks, feeEarned, feeOwed, feeState, feeBase, taskValue, svcBudget, taskCost, parseSteps, stepsText, toStages, staged, curStage, syncStage, stepKind, normalizeClient };
 });
