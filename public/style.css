@@ -137,6 +137,7 @@ h3{font:600 15px/1.3 var(--body)}
 .tags{display:flex;flex-wrap:wrap;gap:5px}
 .listrow{display:grid;grid-template-columns:minmax(0,2.4fr) 1fr 1fr 1fr;gap:12px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}
 .listrow:hover{background:var(--card-2)}
+.listrow.withgo{grid-template-columns:minmax(0,2.2fr) 1fr 1fr .9fr 1fr}
 .files{display:flex;flex-direction:column;gap:2px}
 .file{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 4px;border-top:1px solid var(--line)}
 .ft{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font:700 9.5px var(--body);letter-spacing:.04em}
