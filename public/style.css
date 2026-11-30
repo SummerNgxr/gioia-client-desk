@@ -1,3 +1,4 @@
+.billtbl .mamt,.billtbl .mst{display:none}
 /* Layout idea: deep green sidebar beside a warm paper workspace; serif headings, quiet sans body; boards and drawers for work, the Gioia document template for paper. */
 :root{
   color-scheme: light;
@@ -1082,6 +1083,8 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
   .billtbl td{display:block;border:0;padding:0;text-align:left}
   .billtbl td:first-child{grid-column:1/-1}
   .billtbl td.right.num{text-align:right}
-  .billtbl td:last-child{grid-column:1/-1}.billtbl td:last-child .row{justify-content:flex-start!important;flex-wrap:wrap!important}
+  .billtbl td.bamt,.billtbl td.bst{display:none}
+  .billtbl td:last-child{grid-column:1/-1;margin-top:6px}.billtbl td:last-child .row{justify-content:flex-end!important;flex-wrap:nowrap!important;align-items:center}
+  .billtbl .mamt{display:inline!important;margin-right:auto;font-size:17px}.billtbl .mst{display:inline-flex!important}
 }
 .pcbtns .btn{white-space:nowrap;font-size:14px;padding-left:10px;padding-right:10px}
