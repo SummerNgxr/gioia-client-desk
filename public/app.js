@@ -2023,11 +2023,12 @@ function linkDrawer() {
 /* ---------- Gioia document ---------- */
 const m2 = n => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // tasks moved into month m from an earlier month: they show as a note on that month's invoice
-const carriedInto = (c, m) => c.tasks.filter(t => t.m === m && t.carried && t.carried.from < m);
+// every task carried out of an earlier month that is now in this month or a later one
+const carriedInto = (c, m) => c.tasks.filter(t => t.m >= m && t.carried && t.carried.from < m);
 function invNotes(c, a, m) {
   const carry = a ? [] : carriedInto(c, m), src = a || inv(c, m) || {}, by = {};
   carry.forEach(t => (by[t.carried.from] = by[t.carried.from] || []).push(t));
-  const cn = Object.keys(by).map(f => '<div class="dcarry"><b>Carried forward from ' + esc(mName(c, +f)) + '</b><ul>' + by[f].map(t => '<li>' + esc(t.title) + (t.svc && ql(c, t.svc) ? ' <span>(' + esc(short(ql(c, t.svc))) + ')</span>' : '') + '</li>').join('') + '</ul><span>Already paid for in ' + esc(mName(c, +f)) + '. No extra charge.</span></div>').join('');
+  const cn = Object.keys(by).map(f => '<div class="dcarry"><b>Carried forward from ' + esc(mName(c, +f)) + '</b><ul>' + by[f].map(t => '<li>' + esc(t.title) + (t.svc && ql(c, t.svc) ? ' <span>(' + esc(short(ql(c, t.svc))) + ')</span>' : '') + ' <span>→ ' + (t.m === m ? 'this month' : 'moved to ' + esc(mName(c, t.m))) + '</span></li>').join('') + '</ul><span>Already paid for in ' + esc(mName(c, +f)) + '. No extra charge.</span></div>').join('');
   return cn + (src.note ? '<div class="dnote2"><b>Note</b><br>' + esc(src.note).replace(/\n/g, '<br>') + '</div>' : '');
 }
 function docHtml(c, type, m) {
