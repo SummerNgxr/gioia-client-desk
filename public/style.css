@@ -336,6 +336,10 @@ textarea{min-height:76px;resize:vertical}
   .scroll{overflow:visible}
   .doc{border:0;min-width:0;padding:0}
   .doc .page2{page-break-before:always;border:0;margin-top:0;padding-top:0}
+  #tabbar-root,.tabbar,.ptabbar,.topbar,header.top{display:none!important}
+  .doc,.doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .doc tr,.doc .dcarry .dch,.doc .adsr,.doc .dbar,.doc .sub{break-inside:avoid;page-break-inside:avoid}
+  .doc .paybox{break-inside:avoid;page-break-inside:avoid}
 }
 
 /* steps, import */
@@ -1042,7 +1046,7 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
 .dct{width:100%;border-collapse:collapse;font-size:13px;margin:0!important}
 .dct th{background:none!important;color:#7a6a4d!important;font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase;text-align:left;padding:8px 16px 4px!important}
 .dct td{padding:6px 16px!important;border-top:1px solid #f0e2bf;vertical-align:top}
-.dct td:nth-child(2){color:#7a6a4d}.dct td:last-child,.dct th:last-child{text-align:right;white-space:nowrap}
+.dct td:first-child{color:#7a6a4d}.dct td:last-child,.dct th:last-child{text-align:right;white-space:nowrap}
 .adstep{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:var(--r)}
 .adstep.done{background:var(--ok-bg);border-color:transparent;align-items:center}
 .adn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;font:600 13px var(--body);flex:none}
