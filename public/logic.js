@@ -81,7 +81,7 @@
   const covered = (c, m) => { const di = depositInv(c); return !!di && di.status === 'paid' && depositCut(c, m) > 0 && invTotal(c, m) <= 0; };
   /* a quotation the client can see in the portal before any work opens */
   const shared = c => ['sent', 'accepted', 'declined', 'changes'].includes(c.quote.status);
-  const hasAccess = c => c.prep === 'open' || c.invoices.some(i => i.status === 'paid') || c.adhoc.some(a => a.status === 'paid');
+  const hasAccess = c => c.prep === 'open' || c.invoices.some(i => i.status === 'paid') || c.adhoc.some(a => a.status === 'paid' && !a.ads);
   const newTask = (id, svc, m, def, adhoc) => { const t = { id, svc, m, adhoc: adhoc || '', title: def[0], owner: def[1], approve: !!def[2], status: def[1] === 'client' ? 'cdraft' : 'todo', rounds: 0, assignee: '', desc: '', due: '', comments: [], files: [], history: [] }; const st = toStages(def[3]); if (st.length) { t.stages = st; t.stage = 0; t.owner = 'gioia'; t.approve = st.some(x => x.kind === 'approve'); syncStage(t); } return t; };
   const staged = t => !!(t.stages && t.stages.length);
   /* step workflows: one task, several steps that pass between the team and the client */
