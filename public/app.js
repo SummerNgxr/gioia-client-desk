@@ -1212,7 +1212,8 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
     ['Money', `- All amounts are in S$. Income counts in the month it's scheduled for, not when it's paid.
 - One invoice per project month, plus ad-hoc invoices. Mark as paid records date, method and reference. Part payments show as Partly paid.
 - A deposit used to pay an invoice isn't new income; the invoice it pays is.
-- **Team fees:** on the project's Fees tab, Add fee. A monthly sum can be for one service, or for the whole project (leave Service empty): then it is earned across that person's tasks in the month, in every service. To change or delete a fee, click it on the Fees tab and use Save or Delete. A fee with a payment against it can't be deleted until that payout is undone.
+- **Team fees:** Accounts, Team & vendor fees, then Add fee. A monthly sum can be for one service, or for the whole project (leave Service on "Whole project"): then it is earned across that person's tasks in the month, in every service.
+- **Changing or deleting a team fee:** Accounts, Team & vendor fees, search for the person or project, tap the fee, then Save fee or Delete. You can also open a fee from a task's Value and cost box, or from the project's page in Accounts (Team fees). Delete is greyed out once part of the fee has been paid; undo that payout first.
 - Team members bill Gioia from Fees & payouts; their invoices arrive in Accounts, Invoices from the team. Approve or Question, then Mark paid after paying.
 - Record a payment pays what's owing without an invoice; fees already invoiced are left out.
 - Project expenses (with receipts) count as costs in the project's P&L.
