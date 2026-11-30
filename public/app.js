@@ -2047,7 +2047,7 @@ const carriedInto = (c, m) => c.tasks.filter(t => t.m >= m && t.carried && t.car
 function invNotes(c, a, m) {
   const carry = a ? [] : carriedInto(c, m), src = a || inv(c, m) || {}, by = {};
   carry.forEach(t => (by[t.carried.from] = by[t.carried.from] || []).push(t));
-  const cn = Object.keys(by).map(f => '<div class="dcarry"><div class="dch"><b>Carried forward from ' + esc(mName(c, +f)) + '</b><span>Already paid for in ' + esc(mName(c, +f)) + ' · no extra charge</span></div><table class="dct"><thead><tr><th>Service</th><th>Task</th><th>Carried to</th></tr></thead><tbody>' + by[f].sort((x, y) => x.m - y.m).map(t => '<tr><td>' + esc(t.svc && ql(c, t.svc) ? short(ql(c, t.svc)) : '') + '</td><td>' + esc(t.title) + '</td><td>' + (t.m === m ? '<b>This month</b>' : esc(mName(c, t.m))) + '</td></tr>').join('') + '</tbody></table></div>').join('');
+  const cn = Object.keys(by).map(f => '<div class="dcarry"><div class="dch"><b>Carried forward from ' + esc(mName(c, +f)) + '</b><span>Already paid for in ' + esc(mName(c, +f)) + ' · no extra charge</span></div><table class="dct"><thead><tr><th>Service</th><th>Task</th><th>Carried to</th></tr></thead><tbody>' + by[f].sort((x, y) => x.m - y.m).map(t => '<tr><td>' + esc(t.svc && ql(c, t.svc) ? short(ql(c, t.svc)) : '') + '</td><td>' + esc(t.title) + '</td><td>' + (t.m === m ? '<b>' + esc(mName(c, t.m)) + '</b>' : esc(mName(c, t.m))) + '</td></tr>').join('') + '</tbody></table></div>').join('');
   return cn + (src.note ? '<div class="dnote2"><b>Note</b><br>' + esc(src.note).replace(/\n/g, '<br>') + '</div>' : '');
 }
 function docHtml(c, type, m) {
