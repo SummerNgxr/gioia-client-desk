@@ -1050,3 +1050,8 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
 .adhint{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:var(--r);background:var(--accent-soft);font-size:14px}
 .adst.ok b{color:var(--ok)}.adst.warn b{color:var(--crit)}
 .adform select#adt-who{flex:1 1 170px}
+.doc .adsum{margin:10px 0 0 auto;max-width:440px;font-size:13px}
+.doc .adsr{display:flex;justify-content:space-between;gap:24px;padding:6px 12px;border-bottom:1px solid #eee}
+.doc .adsr span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.doc .adsr.b{font-weight:600}
+.doc .adsr.m{color:#6b6b6b}
