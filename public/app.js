@@ -798,7 +798,7 @@ function billingPage() {
 const CAL_L = [['appt', 'Appointments'], ['pub', 'Publishing'], ['due', 'Deadlines']];
 const PLATFORMS = ['Instagram', 'Facebook', 'TikTok', 'Xiaohongshu', 'YouTube', 'LinkedIn', 'Website', 'Google', 'Other'];
 const calNarrow = () => window.innerWidth < 820;
-function calLayers() { if (!S.calL) S.calL = { appt: true, pub: true, due: true }; return S.calL; }
+function calLayers() { if (!S.calL) S.calL = { appt: false, pub: true, due: false }; return S.calL; }
 function calMonth() { if (!S.calM) S.calM = TODAY.slice(0, 7); return S.calM; }
 const calShift = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const hm = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? 'am' : 'pm'); };
@@ -830,7 +830,10 @@ function calendarHtml(scope, c0) {
   const nAcc = new Set(cs.map(c => c.aid)).size, multi = scope === 'project' ? false : nAcc > 1 ? 'acct' : cs.length > 1 ? 'proj' : false;
   const ym = calMonth(), agenda = calNarrow() || S.calMode === 'agenda', vis = cs.some(c => c.hasVisits);
   // only the layers that mean something for these projects are offered
-  const anyE = calEvents(cs, true), rel = { appt: vis, pub: anyE.some(e => e.layer === 'pub'), due: staffer || anyE.some(e => e.layer === 'due') }, L0 = Object.assign({}, calLayers());
+  const anyE = calEvents(cs, true), rel = { appt: vis, pub: anyE.some(e => e.layer === 'pub'), due: staffer || anyE.some(e => e.layer === 'due') };
+  // default: Publishing, plus Appointments wherever the projects in view have KOM visits; Deadlines only if nothing else applies
+  if (!S.calSet) Object.assign(calLayers(), { pub: true, appt: !!rel.appt, due: !!rel.due && !rel.pub && !rel.appt });
+  const L0 = Object.assign({}, calLayers());
   Object.keys(rel).forEach(k => { if (!rel[k]) L0[k] = false; });
   const evs = calEvents(cs).filter(e => rel[e.layer]), inM = evs.filter(e => e.date.startsWith(ym));
   const [y, m] = ym.split('-').map(Number), first = new Date(y, m - 1, 1), title = MONTHS[m - 1] + ' ' + y;
@@ -1190,7 +1193,7 @@ Add team members on the Team page with their Google email; they get a welcome em
 - **Undo:** beside the last completed step, reason required. Others are told; the person who undid it is not.
 - **Postpone task** (left) moves a monthly task to a later month. **Send reminder** (right) nudges whoever it is waiting on.
 - **Reassigning:** the old and new person are both emailed. You choose whether the fee moves.`],
-    ['Calendar', `One calendar with three layers you switch on and off: **Appointments** (visits), **Publishing** (when content goes live) and **Deadlines** (due dates). All are on to start with; click one to hide it.
+    ['Calendar', `One calendar with three layers you switch on and off: **Appointments** (visits), **Publishing** (when content goes live) and **Deadlines** (due dates). It opens on Publishing, plus Appointments for projects with KOM visits. Tick Deadlines to add due dates. Your choice stays while you move around the app.
 - **Where:** Calendar in the menu, the Calendar tab on each project, and the client's own Calendar tab. In the menu's calendar, choose all clients and projects, all of one client's projects, or a single project. Each entry shows the client's logo.
 - **Which layers show:** only the ones that apply. Appointments appear only where a project has visits, and a client sees only the layers that have something for them.
 - **Clients with several projects** can view one project or all of them.
@@ -1259,7 +1262,7 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 - Step lists can be reused from Templates.
 - **Undo** sits beside the last completed step; a reason is required.
 - **Activity timeline** at the bottom of each task shows steps, files, comments and changes.`],
-    ['Calendar', `- **Calendar** in the menu shows your projects; choose all of them, one client's, or a single project. Each entry shows the client's logo. Layers start on: Appointments (visits), Publishing (posting dates) and Deadlines. Click one to hide it.
+    ['Calendar', `- **Calendar** in the menu shows your projects; choose all of them, one client's, or a single project. Each entry shows the client's logo. It opens on Publishing (posting dates), plus Appointments if a project you're on has KOM visits. Tick Deadlines to add due dates.
 - **Posting dates:** on a task, set Goes live and tick every platform it posts on. The service's List view then shows it in a Goes live column.
 - **Published:** once it's up, click Mark published on the calendar entry (or Mark as published on the task). Amber entries are past their date and not confirmed yet.
 - **Visits** appear only on projects with a visit service. Add visit, then choose Booked, or Proposed to send the KOM's offered times for the client to confirm. Faded entries are still waiting for the client.
@@ -2961,7 +2964,7 @@ document.addEventListener('change', async e => {
   else if (d.mtwho) { S.mtWho = e.target.value; }
   else if (d.fe) { const x = S.drawer.draft; syncFee(); if (d.fe === 'repeat') x.repeat = e.target.checked; else if (!['amount', 'pct'].includes(d.fe)) x[d.fe] = e.target.value; if (d.fe === 'cid') { x.svc = ''; x.m = 1; x.taskId = ''; x.stage = ''; } if (d.fe === 'svc') x.m = 1; if (d.fe === 'taskId') x.stage = ''; if (d.fe === 'amount') return; }
   else if (d.acs !== undefined && e.target.dataset.acs) { S.acs = e.target.value; }
-  else if (d.callay) { calLayers()[d.callay] = e.target.checked; }
+  else if (d.callay) { S.calSet = true; calLayers()[d.callay] = e.target.checked; }
   else if (d.calc !== undefined) { S.calC = e.target.value; }
   else if (d.calp !== undefined) { S.calP = e.target.value; }
   else if (d.calpost) { const t = (client() || { tasks: [] }).tasks.find(z => z.id === d.calpost), dt = document.getElementById('tp-date'), pf = [...document.querySelectorAll('.tp-pf:checked')].map(z => z.value).join(', '); if (!dt || !dt.value) { if (e.target.type === 'checkbox') { toast('Choose the go-live date first.'); e.target.checked = false; return; } } await api('t-post', { id: d.calpost, date: dt ? dt.value : '', platform: pf }, { msg: dt && dt.value ? 'Go-live date saved.' : 'Go-live date cleared.' }); }
