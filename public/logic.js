@@ -17,6 +17,11 @@
   const renewals = c => (c.quote && c.quote.renewals) || [];
   const renewLines = c => renewals(c).filter(r => r.status === 'accepted').flatMap(r => r.lines).filter((s, i, a) => !c.quote.lines.some(b => b.id === s.id) && a.findIndex(z => z.id === s.id) === i);
   const monthKey = (c, m) => { const x = ym(c, m); return x.y + '-' + pad(x.mo + 1); };
+  // the month a fee belongs to ('YYYY-MM'): its task's month, its own month, or (one-off items) the month it was added
+  const feeMonth = (c, f) => { if (!f) return ''; const m = !c || f.kind === 'item' ? 0 : f.kind === 'task' ? (c.tasks.find(t => t.id === f.taskId) || {}).m : f.m; return m ? monthKey(c, m) : String(f.created || '').slice(0, 7); };
+  // 'November 2026', 'October – November 2026' or 'September 2026, November 2026' for a set of 'YYYY-MM' keys
+  const periodName = keys => { const k = [...new Set((keys || []).filter(x => /^\d{4}-\d{2}$/.test(x || '')))].sort(); if (!k.length) return ''; const nm = x => MONTHS[+x.slice(5) - 1] + ' ' + x.slice(0, 4), n = x => +x.slice(0, 4) * 12 + +x.slice(5);
+    if (k.length === 1) return nm(k[0]); if (k.every((x, i) => !i || n(x) === n(k[i - 1]) + 1)) { const a = k[0], z = k[k.length - 1]; return (a.slice(0, 4) === z.slice(0, 4) ? MONTHS[+a.slice(5) - 1] : nm(a)) + ' – ' + nm(z); } return k.map(nm).join(', '); };
   const rnFrom = (c, r) => r.from || c.quote.months + 1;
   function pseudo(c, r) { return Object.assign({}, c, { quote: { no: r.no, date: r.date, status: r.status, version: r.version || 1, welcome: r.welcome || '', responses: r.responses || [], acceptedBy: r.acceptedBy, lines: r.lines, discounts: r.discounts || [], discount: 0, months: r.months, committed: r.months, renewed: true, start: monthKey(c, rnFrom(c, r)), renewal: true } }); }
   const adhocOf = (c, id) => c.adhoc.find(a => a.id === id);
@@ -188,5 +193,5 @@
     out.total = [...out.own, ...out.share].reduce((a, x) => a + x.amount, 0); return out;
   }
   const feeBase = (c, s) => !s ? 0 : s.adhoc ? ((adhocOf(c, s.adhoc) || {}).amount || s.price) : s.price;
-  return { feeInv, monthOpen, depositCut, depBalance, depSecurity, covered, depUse, depLabel, cleanDeposit, depositAmt, depositInv, contractTotal, MONTHS, pad, clone, money, short, ym, mName, due, ql, adhocOf, invLines, invTotal, inv, invLocked, taskOpen, hasAccess, newTask, buildTasks, acceptQuote, statusOptions, stepGate, needsApproval, STATUS, fkey: f => f.drive || (f.url + '|' + f.at), freeWs, shared, invNo, renewals, renewLines, pseudo, monthKey, rnFrom, taskFromDef, discounts, discLabel, discWhen, cleanDiscounts, schedule, findMember, stageMine, feeSvc, feeTasks, feeEarned, feeOwed, feeState, feeBase, taskValue, svcBudget, taskCost, parseSteps, stepsText, toStages, staged, curStage, syncStage, stepKind, normalizeClient };
+  return { feeMonth, periodName, feeInv, monthOpen, depositCut, depBalance, depSecurity, covered, depUse, depLabel, cleanDeposit, depositAmt, depositInv, contractTotal, MONTHS, pad, clone, money, short, ym, mName, due, ql, adhocOf, invLines, invTotal, inv, invLocked, taskOpen, hasAccess, newTask, buildTasks, acceptQuote, statusOptions, stepGate, needsApproval, STATUS, fkey: f => f.drive || (f.url + '|' + f.at), freeWs, shared, invNo, renewals, renewLines, pseudo, monthKey, rnFrom, taskFromDef, discounts, discLabel, discWhen, cleanDiscounts, schedule, findMember, stageMine, feeSvc, feeTasks, feeEarned, feeOwed, feeState, feeBase, taskValue, svcBudget, taskCost, parseSteps, stepsText, toStages, staged, curStage, syncStage, stepKind, normalizeClient };
 });
