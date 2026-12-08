@@ -1089,3 +1089,6 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
   .billtbl .mamt{display:inline!important;margin-right:auto;font-size:17px}.billtbl .mst{display:inline-flex!important}
 }
 .pcbtns .btn{white-space:nowrap;font-size:14px;padding-left:10px;padding-right:10px}
+.livecard .lab2{display:block;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:6px 0 -4px}
+.livepay{background:var(--card-2,#f6f1e7);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.livepay .lab2{margin:0}

@@ -21,6 +21,7 @@
       'select v from accounts where id=$1': ([id]) => out(id in db.accounts ? [{ v: JSON.parse(db.accounts[id]) }] : []),
       'select v from accounts': () => out(vals('accounts')),
       "select v from accounts where lower(v->>'email')=$1 limit 1": ([e]) => out(vals('accounts').filter(r => String(r.v.email || '').toLowerCase() === e).slice(0, 1)),
+      "select v from accounts where lower(v->>'email')=$1 or exists (select 1 from jsonb_array_elements(coalesce(v->'contacts', '[]'::jsonb)) e where lower(e->>'email')=$1) limit 1": ([e]) => out(vals('accounts').filter(r => String(r.v.email || '').toLowerCase() === e || (r.v.contacts || []).some(z => String(z.email || '').toLowerCase() === e)).slice(0, 1)),
       'insert into accounts(id,v) values($1,$2) on conflict(id) do update set v=excluded.v': ([id, v]) => { db.accounts[id] = v; return out([]); },
       'delete from accounts where id=$1': ([id]) => { delete db.accounts[id]; return out([]); },
       'insert into feed(cid,v) values($1,$2)': ([cid, v]) => { db.feed.push({ id: ++db.seq, cid, v: JSON.parse(v) }); return out([]); },
