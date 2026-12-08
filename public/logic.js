@@ -8,7 +8,7 @@
   const pad = n => String(n).padStart(2, '0');
   const clone = o => JSON.parse(JSON.stringify(o));
   const money = n => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-SG');
-  const short = s => s.name.split(' (')[0];
+  const short = s => s && s.name ? s.name.split(' (')[0] : '';
   function ym(c, m) { const [y, mo] = c.quote.start.split('-').map(Number); const d = new Date(y, mo - 1 + (m - 1), 1); return { y: d.getFullYear(), mo: d.getMonth() }; }
   const mName = (c, m) => { const x = ym(c, m); return MONTHS[x.mo] + ' ' + x.y; };
   const due = (c, m) => { const x = ym(c, m); return '1 ' + MONTHS[x.mo].slice(0, 3) + ' ' + x.y; };
