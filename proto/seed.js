@@ -87,8 +87,8 @@
     await run(A, 'ev-save', { kom: 'Mabel Chua (@mabelchua)', outlet: 'Jewel Changi', attendee: id('Jo'), status: 'proposed', slots: [{ date: '2026-12-09', time: '14:00' }, { date: '2026-12-11', time: '11:00' }, { date: '2026-12-12', time: '16:30' }], note: 'Mabel offered these times. Please confirm the one that suits the outlet.' }, hc);
     { const h = (await st(A)).clients.find(z => z.id === hc), reels = h.tasks.filter(t => /^Reel/.test(t.title)); for (const [i, t] of reels.slice(0, 4).entries()) await run(A, 't-post', { id: t.id, date: ['2026-11-14', '2026-11-26', '2026-12-10', '2026-12-18'][i], platform: 'Instagram, TikTok' }, hc); }
     // SL Group: TikTok live streams for two brands, with a one-time media brief each and sessions billed 7 days after each live stream
-    await run(A, 'team-add', { welcome: false, role: 'vendor', name: 'Amanda Lee', what: 'Live streamer', phone: '9876 5432' });
-    await run(A, 'team-add', { welcome: false, role: 'vendor', name: 'Bella Ng', what: 'Live streamer', phone: '' });
+    await run(A, 'team-add', { welcome: false, role: 'streamer', name: 'Amanda Lee', what: 'Live streamer', phone: '9876 5432' });
+    await run(A, 'team-add', { welcome: false, role: 'streamer', name: 'Bella Ng', what: 'Live streamer', phone: '' });
     { const tm = (await st(A)).team; await run(A, 'team-update', { id: tm.find(m => m.name === 'Amanda Lee').id, rate: 25 }); await run(A, 'team-update', { id: tm.find(m => m.name === 'Bella Ng').id, rate: 35 }); }
     const steps = 'Client: Send the promotion for this session\nShi Han: Confirm the streamer and the date\nShi Han: Send the brief to the streamer\nShi Han: Live stream day\nClient: Upload a screenshot of the sales figure (within 7 days)\nShi Han: Record the hours, sales and Google review';
     const sess = (b, n) => Array.from({ length: n }, (_, i) => [b + ' Live #' + (i + 1), 'gioia', false, steps]);
