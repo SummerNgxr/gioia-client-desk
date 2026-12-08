@@ -160,7 +160,7 @@
   // the client invoice a fee follows when it is paid "as invoiced": that month's invoice, or the ad hoc invoice of an added service
   function feeInv(c, f) { if (!c) return null; const s = feeSvc(c, f); if (s && s.adhoc) return adhocOf(c, s.adhoc); return inv(c, f.proj || (s && s.billing === 'monthly') ? f.m : 1); }
   function feeEarned(c, f) {
-    if (f.kind === 'item') return f.amount;
+    if (f.kind === 'item') { if (f.qi && f.rule === 'inv') { const a = c && adhocOf(c, f.qi); return a && a.status === 'paid' ? f.amount : 0; } return f.amount; }
     if (f.kind === 'task') { const t = c && c.tasks.find(x => x.id === f.taskId); if (!t) return 0; if (f.stage !== null && f.stage !== undefined && f.stage !== '') { const st = (t.stages || [])[f.stage]; return st && st.done ? f.amount : 0; } return t.status === 'done' ? f.amount : 0; }
     if (f.rule === 'inv') { const i = feeInv(c, f); return i && (i.status === 'paid' || (i.m && covered(c, i.m))) ? f.amount : 0; }
     const ts = feeTasks(c, f); if (!ts.length) return 0; const d = ts.filter(t => t.status === 'done').length;
