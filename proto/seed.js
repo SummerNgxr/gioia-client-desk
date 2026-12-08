@@ -107,6 +107,8 @@
       await run(A, 't-stage-set', { id: tk('Skinlab Live #2').id, stage: 1, behalf: true }, sc); await run(A, 't-stage-set', { id: tk('Skinlab Live #2').id, stage: 2 }, sc);
       await run(A, 'live-save', { id: tk('Skinlab Live #2').id, f: { date: '2026-12-18', report: '19:30', from: '20:00', to: '22:00', venue: 'SL Group studio, Ubi', streamer: be, model: 'Clara', link: 'https://drive.google.com/drive/folders/skinlab-brief' } }, sc);
       await run(A, 'live-save', { id: tk('Tricolab Live #1').id, f: { date: '2026-12-22', report: '19:30', from: '20:00', to: '22:00', venue: 'SL Group studio, Ubi' } }, sc).catch(() => {}); }
+    // a quick invoice to someone who is not a client
+    await run(A, 'qi-save', { to: { company: 'Bloom Florist', contact: 'Cheryl Lim', email: 'cheryl@bloom.example' }, lines: [{ name: 'Product photography, half day', amount: 450 }, { name: 'Editing, 20 photos', amount: 150 }], gst: 'none', date: '2026-12-02', due: '2026-12-16', note: 'Thank you for working with us.' });
     // a prospect with a draft quotation
     await run(A, 'q-save', { aid: 'new', cid: 'new', name: '2027 Social Media Retainer', client: { company: 'Lumen Wellness Studio', contact: 'Grace Ong', email: 'grace@lumen.example', website: 'lumenwellness.sg' }, q: { ids: ['social', 'ads'], start: '2027-02', months: 6, committed: 3, discounts: [{ label: 'Launch discount', type: 'pct', value: 15, scope: 'all', when: 'once', from: 1 }, { label: 'Retainer discount', type: 'amount', value: 100, scope: 'all', when: 'range', from: 2, to: 6 }] }, then: 'sent', welcome: '' });
   };

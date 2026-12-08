@@ -20,6 +20,7 @@
       'delete from clients where id=$1': ([id]) => { delete db.clients[id]; return out([]); },
       'select v from accounts where id=$1': ([id]) => out(id in db.accounts ? [{ v: JSON.parse(db.accounts[id]) }] : []),
       'select v from accounts': () => out(vals('accounts')),
+      "select v from clients where exists (select 1 from jsonb_array_elements(coalesce(v->'adhoc', '[]'::jsonb)) e where e->>'id'=$1) limit 1": ([id]) => out(vals('clients').filter(r => (r.v.adhoc || []).some(a => a.id === id)).slice(0, 1)),
       "select v from accounts where lower(v->>'email')=$1 limit 1": ([e]) => out(vals('accounts').filter(r => String(r.v.email || '').toLowerCase() === e).slice(0, 1)),
       "select v from accounts where lower(v->>'email')=$1 or exists (select 1 from jsonb_array_elements(coalesce(v->'contacts', '[]'::jsonb)) e where lower(e->>'email')=$1) limit 1": ([e]) => out(vals('accounts').filter(r => String(r.v.email || '').toLowerCase() === e || (r.v.contacts || []).some(z => String(z.email || '').toLowerCase() === e)).slice(0, 1)),
       'insert into accounts(id,v) values($1,$2) on conflict(id) do update set v=excluded.v': ([id, v]) => { db.accounts[id] = v; return out([]); },
