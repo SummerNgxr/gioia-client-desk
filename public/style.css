@@ -1093,3 +1093,5 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
 .livecard .lab2{display:block;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:6px 0 -4px}
 .livepay{background:var(--card-2,#f6f1e7);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .livepay .lab2{margin:0}
+
+.grid.g5{grid-template-columns:repeat(5,minmax(0,1fr))}@media (max-width:900px){.grid.g5{grid-template-columns:1fr 1fr}}
