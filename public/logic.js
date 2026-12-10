@@ -82,14 +82,17 @@
   /* paying one month also opens the month after it, for the pre-planning work */
   const paidOrCovered = (c, m) => { const i = c.invoices.find(z => z.m === m); return !!i && (i.status === 'paid' || covered(c, m)); };
   const aheadOpen = (c, m) => m > 1 && !invLocked(c, m) && c.invoices.some(z => z.m === m) && paidOrCovered(c, m - 1);
-  const monthOpen = (c, m) => { const i = c.invoices.find(z => z.m === m); return !!i && (i.status === 'paid' || covered(c, m) || aheadOpen(c, m) || (!!c.quote.unlockAll && m >= 1 && m <= c.quote.committed && firstPaid(c))); };
+  /* No payment locks: once the proposal is accepted, every month of the contract and every added service is open, paid or not.
+     Months after the committed term stay closed until both parties confirm them (a renewal). */
+  const accepted = c => c.quote.status === 'accepted' || !!c.oneoff;
+  const monthOpen = (c, m) => accepted(c) && m >= 1 && m <= c.quote.months && !invLocked(c, m);
   const allOpen = (c, t) => !!c.quote.unlockAll && !t.adhoc && t.m >= 1 && t.m <= c.quote.committed && firstPaid(c);
-  const taskOpen = (c, t) => { if (t.svc === 'general') return true; if (t.svc === 'prep') return c.prep === 'open'; if (allOpen(c, t)) return true; const i = t.adhoc ? adhocOf(c, t.adhoc) : inv(c, t.m); return !!i && (i.status === 'paid' || (!t.adhoc && (covered(c, t.m) || aheadOpen(c, t.m)))); };
+  const taskOpen = (c, t) => { if (t.svc === 'general') return true; if (accepted(c)) return t.svc === 'prep' || !!t.adhoc || !invLocked(c, t.m); return t.svc === 'prep' && c.prep === 'open'; };
   /* a month fully covered by a paid deposit counts as paid */
   const covered = (c, m) => { const di = depositInv(c); return !!di && di.status === 'paid' && depositCut(c, m) > 0 && invTotal(c, m) <= 0; };
   /* a quotation the client can see in the portal before any work opens */
   const shared = c => ['sent', 'accepted', 'declined', 'changes'].includes(c.quote.status);
-  const hasAccess = c => c.prep === 'open' || c.invoices.some(i => i.status === 'paid') || c.adhoc.some(a => a.status === 'paid' && !a.ads);
+  const hasAccess = c => c.quote.status === 'accepted' || c.prep === 'open' || c.invoices.some(i => i.status === 'paid') || c.adhoc.some(a => a.status === 'paid' && !a.ads);
   const newTask = (id, svc, m, def, adhoc) => { const t = { id, svc, m, adhoc: adhoc || '', title: def[0], owner: def[1], approve: !!def[2], status: def[1] === 'client' ? 'cdraft' : 'todo', rounds: 0, assignee: '', desc: '', due: '', comments: [], files: [], history: [] }; const st = toStages(def[3]); if (st.length) { t.stages = st; t.stage = 0; t.owner = 'gioia'; t.approve = st.some(x => x.kind === 'approve'); syncStage(t); } return t; };
   const staged = t => !!(t.stages && t.stages.length);
   /* step workflows: one task, several steps that pass between the team and the client */
