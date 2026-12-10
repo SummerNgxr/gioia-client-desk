@@ -1140,3 +1140,8 @@ tr.clickrow{cursor:pointer} tr.clickrow:hover td{background:var(--card-2)}
 @media (max-width:760px){.khead{flex-wrap:wrap}.ksums{margin-left:34px;justify-content:flex-start}}
 .komcard.closed{margin-bottom:6px}
 select[data-kfsel="camp"]{max-width:300px}
+.kmgrid{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:start}
+.kmitem{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;padding:8px 10px;cursor:pointer;color:inherit;font:inherit}
+.kmitem:hover{background:var(--card-2)} .kmitem.on{background:var(--accent-soft);border-color:var(--accent)}
+.kmprev{white-space:pre-wrap;background:#e7f6dd;border:1px solid #cfe6bf;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;max-height:300px;overflow:auto}
+@media (max-width:760px){.kmgrid{grid-template-columns:1fr}}

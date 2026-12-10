@@ -905,7 +905,7 @@ function evModal(M) {
     '<div class="meta">' + field('ev-kom', 'Who is visiting (KOM)', e ? e.kom : M.kom || '', 'text', true).replace('id="ev-kom"', 'id="ev-kom" list="ev-koms" autocomplete="off"') + field('ev-outlet', 'Outlet', e ? e.outlet : M.outlet || '') + '</div>' + (koms.length ? '<datalist id="ev-koms">' + koms.map(z => '<option value="' + esc(z.name) + '">').join('') + '</datalist>' : '')) +
     '<div class="meta"><div class="field"><label for="ev-att">From Gioia (attending)</label><select id="ev-att"><option value="">Nobody yet</option>' + teamOpts(e ? e.attendee : M.att || '') + '</select></div>' + (() => { const cur = M.manager !== undefined ? M.manager : e ? e.manager || '' : komOn(c) ? komCfg(c).manager || '' : '', ppl = S.team.filter(z => z.admin || !isVen(z) || z.id === cur); return '<div class="field"><label for="ev-manager">Onsite manager (takes the footage)</label><select id="ev-manager"><option value="">Nobody yet</option>' + ppl.map(z => '<option value="' + z.id + '"' + (z.id === cur ? ' selected' : '') + '>' + esc(z.name) + '</option>').join('') + (cur && !member(cur) ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + '</option>' : '') + '</select></div>'; })() + '</div>' +
     '<div class="field"><span class="lab">Status</span><div class="seg">' + (komOn(c) ? '<button data-a="ev-st" data-s="asking" aria-pressed="' + (ask) + '">Ask the KOM first</button>' : '') + '<button data-a="ev-st" data-s="proposed" aria-pressed="' + (prop && !ask) + '">' + (komOn(c) ? 'Her times, client picks' : 'Proposed, client confirms') + '</button><button data-a="ev-st" data-s="confirmed" aria-pressed="' + (!prop && !ask) + '">Booked</button></div></div>' +
-    (ask ? '<p class="small muted" style="margin:0">Saves the visit without a date, so you can send her a WhatsApp asking for 3 dates and times. Enter them when she replies.</p>' : '<div class="stack" style="gap:8px"><span class="lab small">' + (prop ? 'Times offered (the client confirms one)' + (komOn(c) ? '. Each can be at a different outlet' : '') : komOn(c) ? 'Date, time and outlet' : 'Date and time') + '</span>' + slots.map((z, i) => '<div class="row" style="gap:8px;flex-wrap:' + (komOn(c) ? 'wrap' : 'nowrap') + '"><input type="date" id="ev-d' + i + '" value="' + esc(z.date) + '" aria-label="Date" style="width:auto"><input type="time" id="ev-t' + i + '" value="' + esc(z.time) + '" aria-label="Time" style="width:130px">' + (komOn(c) ? (() => { const ol = kRules(c, M.svc || (e && e.svc) || (kBrands(c)[0] || {}).id).outlets; return '<input id="ev-o' + i + '" list="ev-outs" autocomplete="off" placeholder="Outlet" aria-label="Outlet" value="' + esc(z.outlet !== undefined ? z.outlet : (e && e.outlet) || (ol.length === 1 ? ol[0] : '')) + '" style="flex:1;min-width:160px">'; })() : '') + (slots.length > 1 ? '<button class="iconbtn" data-a="ev-slot-del" data-i="' + i + '" aria-label="Remove this time">' + I('x', 'sm') + '</button>' : '') + '</div>').join('') + (prop ? '<button class="link small row" style="gap:6px;align-self:flex-start" data-a="ev-slot-add">' + I('plus', 'sm') + 'Add another time</button>' : '') + (komOn(c) ? '<div class="row" style="gap:8px"><label class="small" for="ev-end">Ends at</label><input type="time" id="ev-end" value="' + esc(M.end !== undefined ? M.end : e ? e.end || '' : '') + '" style="width:130px"></div>' : '') + '</div>') +
+    (ask ? (komOn(c) ? '<div class="field" style="max-width:240px"><label for="ev-month">Visit in which month</label><input type="month" id="ev-month" value="' + esc(M.month !== undefined ? M.month : e && e.month ? e.month : TODAY.slice(0, 7)) + '"></div>' : '') + '<p class="small muted" style="margin:0">Saves the visit without a date, so you can check her availability on WhatsApp: 3 dates and times in that month. Enter them when she replies.</p>' : '<div class="stack" style="gap:8px"><span class="lab small">' + (prop ? 'Times offered (the client confirms one)' + (komOn(c) ? '. Each can be at a different outlet' : '') : komOn(c) ? 'Date, time and outlet' : 'Date and time') + '</span>' + slots.map((z, i) => '<div class="row" style="gap:8px;flex-wrap:' + (komOn(c) ? 'wrap' : 'nowrap') + '"><input type="date" id="ev-d' + i + '" value="' + esc(z.date) + '" aria-label="Date" style="width:auto"><input type="time" id="ev-t' + i + '" value="' + esc(z.time) + '" aria-label="Time" style="width:130px">' + (komOn(c) ? (() => { const ol = kRules(c, M.svc || (e && e.svc) || (kBrands(c)[0] || {}).id).outlets; return '<input id="ev-o' + i + '" list="ev-outs" autocomplete="off" placeholder="Outlet" aria-label="Outlet" value="' + esc(z.outlet !== undefined ? z.outlet : (e && e.outlet) || (ol.length === 1 ? ol[0] : '')) + '" style="flex:1;min-width:160px">'; })() : '') + (slots.length > 1 ? '<button class="iconbtn" data-a="ev-slot-del" data-i="' + i + '" aria-label="Remove this time">' + I('x', 'sm') + '</button>' : '') + '</div>').join('') + (prop ? '<button class="link small row" style="gap:6px;align-self:flex-start" data-a="ev-slot-add">' + I('plus', 'sm') + 'Add another time</button>' : '') + (komOn(c) ? '<div class="row" style="gap:8px"><label class="small" for="ev-end">Ends at</label><input type="time" id="ev-end" value="' + esc(M.end !== undefined ? M.end : e ? e.end || '' : '') + '" style="width:130px"></div>' : '') + '</div>') +
     field('ev-note', 'Note (the client sees this)', e ? e.note : M.note || '', 'area') +
     '<div class="row">' + btn(ask ? 'Save' : e && !(e.status === 'counter' && prop) && e.status !== 'asking' ? 'Save' : prop ? 'Send to the client' : 'Add to calendar', 'ev-save') + (e && e.status === 'proposed' ? btn(e.gid ? 'Confirm ' + dshort(e.date) + (e.time ? ', ' + hm(e.time) : '') + ' for the client' : 'Confirm for the client', 'ev-confirm', { id: e.id, cid: c.id }, 'quiet') : e && e.status === 'counter' ? btn(I('tick', 'sm') + 'Confirm their time', 'ev-confirm', { id: e.id, cid: c.id }, 'quiet') : '') + (e ? btn('Delete', 'ev-del', { id: e.id, cid: c.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
 }
@@ -914,7 +914,7 @@ function qiSync() { const M = S.modal, v = id => { const el = document.getElemen
   if (v('qi-cid') !== null) M.cid = v('qi-cid'); ['company', 'contact', 'email', 'address'].forEach(k => { if (v('qi-' + k) !== null) M.to[k] = v('qi-' + k); });
   M.lines.forEach((l, i) => { if (v('qi-ln' + i) !== null) { l.name = v('qi-ln' + i); l.amount = v('qi-la' + i); } }); (M.fees || []).forEach((f, i) => { if (v('qi-fm' + i) !== null) { f.member = v('qi-fm' + i); f.note = v('qi-fn' + i); f.amount = v('qi-fa' + i); } }); if (v('qi-frule') !== null) M.frule = v('qi-frule'); ['gst', 'date', 'due', 'note', 'acc'].forEach(k => { if (v('qi-' + k) !== null) M[k] = v('qi-' + k); }); return M; }
 function evSync() { const M = S.modal, v = id => { const el = document.getElementById(id); return el ? el.value : null; };
-  if (v('ev-cid') !== null) M.cid = v('ev-cid'); ['kom', 'outlet', 'note', 'manager', 'kid', 'end', 'svc'].forEach(k => { if (v('ev-' + k) !== null) M[k] = v('ev-' + k); }); if (v('ev-treat') !== null) M.treatment = v('ev-treat'); { const f = document.getElementById('ev-film'); if (f) M.film = f.checked; } if (v('ev-att') !== null) M.att = v('ev-att');
+  if (v('ev-cid') !== null) M.cid = v('ev-cid'); ['kom', 'outlet', 'note', 'manager', 'kid', 'end', 'svc', 'month'].forEach(k => { if (v('ev-' + k) !== null) M[k] = v('ev-' + k); }); if (v('ev-treat') !== null) M.treatment = v('ev-treat'); { const f = document.getElementById('ev-film'); if (f) M.film = f.checked; } if (v('ev-att') !== null) M.att = v('ev-att');
   (M.slots || []).forEach((z, i) => { if (v('ev-d' + i) !== null) z.date = v('ev-d' + i); if (v('ev-t' + i) !== null) z.time = v('ev-t' + i); if (v('ev-o' + i) !== null) z.outlet = v('ev-o' + i); }); return M; }
 // the task's go-live date and platform: it puts the task on the Publishing layer of the calendar
 function pubLine(t, E) {
@@ -1221,7 +1221,7 @@ Add team members on the Team page with their Google email; they get a welcome em
 - **Two brands, one shortlist:** in Campaign rules, choose "Use the shortlist of …". The client chooses once, and each brand project keeps its own visits and reels.
 - **Shortlist:** Add from the directory. The client is emailed and chooses up to the number in the package. The portal stops them choosing more. Once a KOM has visits booked, the client can't unselect her.
 - **Visit steps,** each with a WhatsApp button that opens the message ready to send:
-  1. **+ Visit**, then **Ask for 3 times**.
+  1. **+ Visit** (choose the month), then **Check availability**.
   2. **Enter her times.** Each time can be at a different outlet. The client sees the outlet beside each time, and confirms one or suggests another date, time and outlet.
   3. If the client suggests a time: **Ask her about this time**, then **She can make it**.
   4. **Send confirmation**: date, time, venue, treatment, onsite manager, what to shoot, media brief, posting rules and the reel deadline.
@@ -1229,8 +1229,9 @@ Add team members on the Team page with their Google email; they get a welcome em
   6. On the day: **Reel deadline reminder** and **Session report**. Saving the report marks the visit done.
   7. Two days later: **Check reel status**, where you note when she expects to send the draft.
 - **Onsite manager reminders:** the onsite manager gets an email and a notification 3 days before, 1 day before, on the day, and 2 days after the visit.
-- **Welcome message:** the first Ask for 3 times to a KOM tells her she has been selected, with About the campaign (Campaign rules) and the media brief, and asks for her times. Later visits get the short version.
+- **Welcome message:** the first Check availability to a KOM tells her she has been selected, with About the campaign (Campaign rules) and the media brief, and asks for her times. Later visits get the short version.
 - **Reel:** Add the draft link. The client approves it or asks for changes, up to the rounds in the rules. Use **Send her the changes**, then **Tell her to post** (choose the date she posts), then **Add the post link**.
+- **Message templates:** KOMs → Message templates (admins). Edit the wording of every message, with a live preview. Placeholders such as {name}, {brand} and {date} are filled in for you; a line whose placeholder has nothing to fill is left out. Go back to the original any time.
 - **Insights:** after she posts, **Ask for her insights** sends a WhatsApp asking for a screenshot of the post's insights. The onsite manager is reminded on the day set in Campaign rules (7 days after posting). Add the screenshot link and the client sees it on the reel.
 - **Paid KOMs:** set what she receives with the Unpaid/Paid button on her card. When she posts, her fee goes into Fees & payouts under her name, ready to pay.`],
     ['Calendar', `One calendar with four layers you switch on and off: **Appointments** (KOM visits), **Live streams** (live stream sessions), **Publishing** (when content goes live) and **Deadlines** (due dates). It opens on Publishing, plus Appointments and Live streams for projects that have them. Tick Deadlines to add due dates. Your choice stays while you move around the app.
@@ -1309,7 +1310,7 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 - **Undo** sits beside the last completed step; a reason is required.
 - **Activity timeline** at the bottom of each task shows steps, files, comments and changes.`],
     ['KOM campaigns', `- The project's **KOMs** tab lists each chosen KOM with her visits and her reel. KOMs in the menu is the directory: profiles and phone numbers.
-- **Visits:** + Visit, then Ask for 3 times (WhatsApp). Enter her times for the client to confirm. Then use Send confirmation.
+- **Visits:** + Visit, then Check availability (WhatsApp). Enter her times for the client to confirm. Then use Send confirmation.
 - **If you are the onsite manager,** you get reminders 3 days before, 1 day before, on the day and 2 days after. Send the KOM her reminder from the visit. On the day, remind her of the reel deadline and write the Session report.
 - **Reels:** add the draft link when she sends it. The client approves or asks for changes (2 rounds). Once it's approved, tell her to post, then add the post link.`],
     ['Calendar', `- **Calendar** in the menu shows your projects; choose all of them, one client's, or a single project. Each entry shows the client's logo. It opens on Publishing (posting dates), plus Appointments if a project you're on has KOM visits, and Live streams if it has live stream sessions. Tick Deadlines to add due dates.
@@ -1851,36 +1852,125 @@ const igUrl = h => h ? 'https://www.instagram.com/' + h : '', ttUrl = h => h ? '
 const komLinks = k => [k.ig ? '<a href="' + esc(igUrl(k.ig)) + '" target="_blank" rel="noopener">@' + esc(k.ig) + '</a>' : '', k.tiktok ? '<a href="' + esc(ttUrl(k.tiktok)) + '" target="_blank" rel="noopener">TikTok</a>' : ''].filter(Boolean).join(' · ');
 const VST = { asking: ['Asking the KOM for times', 'gold'], proposed: ['Times offered · client to confirm', 'gold'], counter: ['Client suggested a time', 'gold'], confirmed: ['Booked', 'info'], done: ['Done', 'ok'], cancelled: ['Cancelled', 'lock'], hold: ['On hold', 'lock'] };
 const vpill = e => { const v = VST[e.status] || VST.confirmed; return '<span class="pill ' + v[1] + '">' + esc(v[0]) + '</span>'; };
-const vwhen = e => e.date ? dshort(e.date) + (e.time ? ', ' + hm(e.time) + (e.end ? '–' + hm(e.end) : '') : '') : 'No date yet';
+const vwhen = e => e.date ? dshort(e.date) + (e.time ? ', ' + hm(e.time) + (e.end ? '–' + hm(e.end) : '') : '') : e.month ? 'In ' + MONTHS[+e.month.slice(5, 7) - 1] + ' ' + e.month.slice(0, 4) : 'No date yet';
 const daysTo = d => d ? Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(TODAY + 'T00:00:00Z')) / 864e5) : null;
 const isoPlus = (d, n) => { const z = new Date(d + 'T00:00:00Z'); z.setUTCDate(z.getUTCDate() + n); return z.toISOString().slice(0, 10); };
 const kd5 = (c, kid) => (c.events || []).filter(e => e.kid === kid);
+/* The WhatsApp messages to KOMs. Admins can edit each one under KOMs → Message templates.
+   {placeholders} are filled in from the visit and the campaign rules. A line whose placeholder has nothing to fill is left out,
+   and so is a *Heading* line when the line under it is left out. */
+const KMSG = [
+  ['welcome', 'Welcome and check availability', 'The first time you check a KOM\'s availability on a project', `Hi {name}, this is {me} from Gioia.
+
+Congratulations! You have been selected for the {campaign} with {brands}. We are so happy to have you on board.
+
+*About the campaign*
+{about}
+Media brief: {brief}
+
+To start, we would love to book your first visit to {brand}{for_treatment}. Could you send us 3 dates and times in {month} that work for you?
+{outlet_line}
+
+Thank you, and welcome!`],
+  ['ask', 'Check availability', 'Later visits', `Hi {name}, this is {me} from Gioia.
+We would love to book your visit to {brand}{for_treatment}.
+Could you send us 3 dates and times in {month} that work for you?
+{outlet_line}
+Thank you!`],
+  ['check', 'The client suggested another time', 'When the client suggests their own time', `Hi {name}, {brand} could not make the times you offered.
+Would {date} at {venue} work for you instead?
+Their note: "{client_note}"
+If not, please send us 2 or 3 other times. Thank you!`],
+  ['conf', 'Visit confirmation', 'Send confirmation', `Hi {name}, your visit is confirmed! Here are the details:
+
+*{brand}*
+Date: {date}
+Venue: {venue}
+Treatment: {treatment}
+Onsite: {onsite}
+
+*What to shoot*
+{shoot}
+Media brief: {brief}
+*When you post IG stories or highlights*
+{tags}
+
+See you there! Reply here if anything changes.`],
+  ['d3', '3 days before', '3-day reminder', `Hi {name}, a reminder that your visit to {brand} is in 3 days: {date} at {venue}.
+Media brief: {brief}
+Let us know if anything changes. See you soon!`],
+  ['d1', 'The day before', 'Reminder for tomorrow', `Hi {name}, see you tomorrow at {brand}! {date} at {venue}.
+{onsite} will meet you there.
+Please arrive 10 minutes early. Reply here if anything changes.`],
+  ['day', 'On the day: reel deadline', 'Reel deadline reminder (filming visits)', `Thank you for coming today, {name}!
+A reminder that your draft reel is due by {due}. {brand} will review it before you post.`],
+  ['d2', '2 days after: reel check', 'Check reel status', `Hi {name}, hope you enjoyed your visit to {brand}!
+A gentle reminder that your draft reel {due_when}. Can we check if the draft will be ready soon?`],
+  ['changes', 'Changes from the client', 'Send her the changes', `Hi {name}, {brand} has reviewed your reel. They would like these changes:
+
+{changes}
+
+Please send us the new version tomorrow. Thank you!`],
+  ['go', 'Approved: schedule the post', 'Tell her to post', `Hi {name}, great news: {brand} has approved your reel!
+
+Please schedule to post it on {post_date}.
+{tags}
+
+Send us the link once it is up. Thank you!`],
+  ['insights', 'Insights screenshot', 'Ask for her insights', `Hi {name}, thank you for posting your {brand} reel!
+
+Could you send us a screenshot of the post's insights (views, reach, likes, comments, shares and saves)? It goes into {brand}'s campaign report.
+
+Thank you!`]
+];
+const KVARS = [['name', 'KOM\'s first name'], ['me', 'Your first name'], ['campaign', 'Project name'], ['brands', 'All brands on the project'], ['brand', 'This brand'], ['about', 'About the campaign (Campaign rules)'], ['brief', 'Media brief link'], ['month', 'Month of the visit'], ['outlet_line', 'The venue, or the outlets to choose from'], ['treatment', 'Treatment on the visit'], ['for_treatment', '" for the …" treatment, or nothing'], ['date', 'Date and time'], ['venue', 'Outlet'], ['onsite', 'Onsite manager (filming visits)'], ['shoot', 'What to shoot (filming visits)'], ['tags', 'Posting rules'], ['due', 'Draft reel due date'], ['due_when', 'When the draft is due, in words'], ['client_note', 'The client\'s note'], ['changes', 'The client\'s changes'], ['post_date', 'Date to post']];
+const KINLINE = ['for_treatment'];
+const kmTpl = k => ((S.komMsgs || {})[k]) || (KMSG.find(z => z[0] === k) || [])[3] || '';
+function kmFill(tpl, v) {
+  const out = [], lines = String(tpl).split('\n');
+  lines.forEach(l => { const keys = (l.match(/\{(\w+)\}/g) || []).map(z => z.slice(1, -1));
+    if (keys.some(k => k in v && !v[k] && !KINLINE.includes(k))) { if (out.length && /^\*[^*]+\*$/.test(out[out.length - 1].trim())) out.pop(); return; }
+    out.push(l.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m)); });
+  // a heading with nothing under it goes too, and blank lines never double up
+  return out.filter((l, i, a) => !(/^\*[^*]+\*$/.test(l.trim()) && (i === a.length - 1 || !a[i + 1].trim()))).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const monthName = ym => { if (!/^\d{4}-\d{2}/.test(ym || '')) return ''; return MONTHS[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4); };
+function komVars(c, e) {
+  const k = kRules(c, e.svc), kd = kdir(e.kid) || { name: e.kom || '' }, pk = komCfg(c), film = e.film !== false, mgr = film ? member(e.manager || k.manager) : null;
+  const due = e.date && k.reelDays ? isoPlus(e.date, k.reelDays) : '', left = due ? daysTo(due) : null;
+  return { name: (kd.name || '').split(' ')[0], me: (member(S.me) || { name: 'Gioia' }).name.split(' ')[0], campaign: pname(c), brands: kBrands(c).map(b => brandOf(c, b.id)).join(' and ') || brandOf(c, e.svc), brand: brandOf(c, e.svc),
+    about: pk.intro || '', brief: k.brief || '', month: monthName(e.month || e.date) || 'the coming weeks',
+    outlet_line: k.outlets.length > 1 ? 'Please include the outlet for each. You are welcome to choose different outlets: ' + k.outlets.join(', ') + '.' : k.outlets.length ? 'The venue is our ' + k.outlets[0] + ' outlet.' : '',
+    treatment: e.treatment || '', for_treatment: e.treatment ? ' for the ' + e.treatment : '', date: e.date ? dlong(e.date) + (e.time ? ', ' + hm(e.time) + (e.end ? ' to ' + hm(e.end) : '') : '') : '', venue: e.outlet || '', onsite: mgr ? mgr.name + (mgr.phone ? ' (' + mgr.phone + ')' : '') : '',
+    shoot: film ? k.shoot || '' : '', tags: k.tags || '', due: due ? dlong(due) : '', due_when: !due ? 'will be due soon' : left > 0 ? 'is due in ' + left + (left === 1 ? ' day\'s' : ' days\'') + ' time, as the due date is ' + dlong(due) : left === 0 ? 'is due today, ' + dlong(due) : 'was due on ' + dlong(due),
+    client_note: e.cnote || '', changes: '', post_date: '' };
+}
 // the WhatsApp messages to the KOM, one for each step of a visit
 function komMsg(c, e, step) {
-  const k = kRules(c, e.svc), kd = kdir(e.kid) || { name: e.kom }, first = (kd.name || e.kom).split(' ')[0], br = brandOf(c, e.svc), me = (member(S.me) || { name: 'Gioia' }).name.split(' ')[0];
-  const when = e.date ? dlong(e.date) + (e.time ? ', ' + hm(e.time) + (e.end ? ' to ' + hm(e.end) : '') : '') : '', mgr = e.film !== false ? member(e.manager || k.manager) : null;
-  const due = e.date && k.reelDays ? dlong(isoPlus(e.date, k.reelDays)) : '';
-  const first0 = !kd5(c, e.kid).some(z => z !== e && ((z.sent && z.sent.ask) || z.status !== 'asking')) && !(e.sent && e.sent.ask), pk = komCfg(c), all = kBrands(c).map(b => brandOf(c, b.id));
-  const place = k.outlets.length > 1 ? ', with the outlet for each? You are welcome to give different outlets: ' + k.outlets.join(', ') + '.' : k.outlets.length ? '? The venue is our ' + k.outlets[0] + ' outlet.' : '?';
-  const left = due ? daysTo(isoPlus(e.date, k.reelDays)) : null;
-  const L1 = {
-    ask: first0 ? ['Hi ' + first + ', this is ' + me + ' from Gioia.', '', 'Congratulations! You have been selected for the ' + pname(c) + (all.length ? ' with ' + all.join(' and ') : '') + '. We are so happy to have you on board.', '', pk.intro ? '*About the campaign*\n' + pk.intro : '', k.brief ? 'Media brief: ' + k.brief : '', '', 'To start, we would love to book your first visit to ' + br + (e.treatment ? ' for the ' + e.treatment : '') + '. Could you send us 3 dates and times that work for you' + place, '', 'Thank you, and welcome!']
-      : ['Hi ' + first + ', this is ' + me + ' from Gioia.', 'We would love to book your visit to ' + br + (e.treatment ? ' for the ' + e.treatment : '') + '.', 'Could you send us 3 dates and times that work for you' + place, 'Thank you!'],
-    check: ['Hi ' + first + ', ' + br + ' could not make the times you offered.', 'Would ' + when + (e.outlet ? ' at ' + e.outlet : '') + ' work for you instead?', e.cnote ? 'Their note: "' + e.cnote + '"' : '', 'If not, please send us 2 or 3 other times. Thank you!'],
-    conf: ['Hi ' + first + ', your visit is confirmed! Here are the details:', '', '*' + br + '*', 'Date: ' + when, e.outlet ? 'Venue: ' + e.outlet : '', e.treatment ? 'Treatment: ' + e.treatment : '', mgr ? 'Onsite: ' + mgr.name + ' will meet you there' + (mgr.phone ? ' (' + mgr.phone + ')' : '') : '', '', e.film !== false && k.shoot ? '*What to shoot*\n' + k.shoot : '', k.brief ? 'Media brief: ' + k.brief : '', k.tags ? '*When you post IG stories or highlights*\n' + k.tags : '', '', 'See you there! Reply here if anything changes.'],
-    d3: ['Hi ' + first + ', a reminder that your visit to ' + br + ' is in 3 days: ' + when + (e.outlet ? ' at ' + e.outlet : '') + '.', k.brief ? 'Media brief: ' + k.brief : '', 'Let us know if anything changes. See you soon!'],
-    d1: ['Hi ' + first + ', see you tomorrow at ' + br + '! ' + when + (e.outlet ? ' at ' + e.outlet : '') + '.', mgr ? mgr.name + ' will meet you there.' : '', 'Please arrive 10 minutes early. Reply here if anything changes.'],
-    day: ['Thank you for coming today, ' + first + '!', due ? 'A reminder that your draft reel is due by ' + due + '. ' + br + ' will review it before you post.' : 'Please send us your draft reel when it is ready, so ' + br + ' can review it before you post.'],
-    d2: ['Hi ' + first + ', hope you enjoyed your visit to ' + br + '!', due ? (left > 0 ? 'A gentle reminder that your draft reel is due in ' + left + (left === 1 ? ' day\'s' : ' days\'') + ' time, as the due date is ' + due + '.' : left === 0 ? 'A gentle reminder that your draft reel is due today, ' + due + '.' : 'A gentle reminder that your draft reel was due on ' + due + '.') + ' Can we check if the draft will be ready soon?' : 'Can we check if your draft reel will be ready soon?']
-  }[step] || [];
-  return L1.filter((z, i, a) => z !== '' || (i > 0 && a[i - 1] !== '')).join('\n');
+  const first0 = step === 'ask' && !kd5(c, e.kid).some(z => z !== e && ((z.sent && z.sent.ask) || z.status !== 'asking')) && !(e.sent && e.sent.ask);
+  return kmFill(kmTpl(first0 ? 'welcome' : step), komVars(c, e));
 }
 function reelMsg(c, kid, step, svc, postOn) {
-  const k = kRules(c, svc), kd = kdir(kid) || { name: 'there' }, first = kd.name.split(' ')[0], br = brandOf(c, svc), r = komEng(c, kid, svc).reel, last = (r.rounds || []).slice(-1)[0];
-  if (step === 'changes') return 'Hi ' + first + ', ' + br + ' has reviewed your reel. They would like these changes:\n\n' + (last ? last.note : '') + '\n\nPlease send us the new version tomorrow. Thank you!';
-  if (step === 'insights') return 'Hi ' + first + ', thank you for posting your ' + br + ' reel!\n\nCould you send us a screenshot of the post\'s insights (views, reach, likes, comments, shares and saves)? It goes into ' + br + '\'s campaign report.\n\nThank you!';
-  const on = postOn || r.postOn;
-  return 'Hi ' + first + ', great news: ' + br + ' has approved your reel!\n\n' + (on ? 'Please schedule to post it on ' + dlong(on) + '.' : 'Please schedule to post it' + (k.postDays ? ' within ' + k.postDays + ' day' + (k.postDays === 1 ? '' : 's') : '') + '.') + (k.tags ? '\n' + k.tags : '') + '\n\nSend us the link once it is up. Thank you!';
+  const r = komEng(c, kid, svc).reel, last = (r.rounds || []).slice(-1)[0], ev = kd5(c, kid).filter(z => z.svc === svc && z.status === 'done').sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0] || { kid, svc };
+  const v = Object.assign(komVars(c, Object.assign({}, ev, { kid, svc })), { changes: last ? last.note : '', post_date: (postOn || r.postOn) ? dlong(postOn || r.postOn) : '' });
+  return kmFill(kmTpl(step === 'changes' ? 'changes' : step === 'insights' ? 'insights' : 'go'), v);
+}
+// admins edit the message templates; a preview fills them in with a real visit
+function kmPreview(text) {
+  const c = cAll().find(z => z.kom && (z.events || []).some(e => e.kid)), e = c && ((c.events || []).find(z => z.kid && z.status === 'confirmed') || (c.events || []).find(z => z.kid));
+  if (!c || !e) return null;
+  return { who: e.kom, text: kmFill(text, Object.assign(komVars(c, Object.assign({}, e, { film: true })), { changes: 'Please mention the skin analysis in the first 5 seconds.', post_date: dlong(isoPlus(TODAY, 3)), client_note: 'Afternoon works better' })) };
+}
+function kmEditor(M) {
+  const key = M.key || 'welcome', def = KMSG.find(z => z[0] === key), cur = M.text !== undefined ? M.text : kmTpl(key), changed = !!(S.komMsgs || {})[key];
+  const pv = kmPreview(cur);
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:980px"><div class="row between"><h2>WhatsApp message templates</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div>' +
+    '<div class="kmgrid"><div class="stack" style="gap:4px">' + KMSG.map(([k, l, w]) => '<button class="kmitem' + (k === key ? ' on' : '') + '" data-a="km-pick" data-k="' + k + '"><b>' + esc(l) + '</b>' + ((S.komMsgs || {})[k] ? ' <span class="pill gold">Edited</span>' : '') + '<br><span class="small muted">' + esc(w) + '</span></button>').join('') + '</div>' +
+    '<div class="stack" style="gap:10px;min-width:0"><div class="field"><label for="km-text">' + esc(def[1]) + '</label><textarea id="km-text" rows="14" style="font-family:inherit">' + esc(cur) + '</textarea></div>' +
+    '<p class="small muted" style="margin:0">Click a placeholder to add it where your cursor is. A line whose placeholder has nothing to fill in is left out of the message. *Words between stars* show in bold on WhatsApp.</p>' +
+    '<div class="row" style="gap:6px;flex-wrap:wrap">' + KVARS.map(([k, l]) => '<button class="fchip" style="padding:4px 9px;font-size:12px" data-a="km-ins" data-k="' + k + '" title="' + esc(l) + '">{' + k + '}</button>').join('') + '</div>' +
+    (pv ? '<div class="field"><span class="lab">Preview, with ' + esc(pv.who) + '\'s visit</span><div class="kmprev" id="km-prev">' + esc(pv.text) + '</div></div>' : '') +
+    '<div class="row">' + btn('Save', 'km-save') + (changed ? btn('Go back to the original', 'km-reset', {}, 'quiet') : '') + btn('Close', 'close-modal', {}, 'quiet') + '</div></div></div></div></div>';
 }
 function komSlSync() { const M = S.modal; if (!M) return; document.querySelectorAll('[data-slk]').forEach(el => { const id = el.dataset.slk; M.sel = (M.sel || []).filter(z => z !== id); if (el.checked) M.sel.push(id); }); }
 const waTo = async (phone, txt, who) => { let ph = String(phone || '').replace(/\D/g, ''); if (ph.length === 8) ph = '65' + ph;
@@ -1893,7 +1983,7 @@ function visitSteps(c, e) {
   if (cl) { if (e.status === 'proposed') { const sib = e.gid ? (c.events || []).filter(z => z.gid === e.gid).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) : [e]; return '<div class="row" style="gap:6px;flex-wrap:wrap">' + sib.map(z => '<button class="calslot" data-a="ev-confirm" data-id="' + z.id + '" data-cid="' + c.id + '">' + vwhen(z) + (z.outlet ? ' · ' + esc(z.outlet) : '') + '<span>Confirm</span></button>').join('') + '<button class="link small" data-a="ev-counter-open" data-id="' + e.id + '" data-cid="' + c.id + '">None of these work?</button></div>'; }
     return e.status === 'counter' ? '<span class="small muted">Gioia is checking your time with her</span>' : e.status === 'asking' ? '<span class="small muted">Gioia is asking her for her times</span>' : ''; }
   const done = k => s[k] ? '<span class="small ok">' + I('tick', 'sm') + '</span>' : '', b = [];
-  if (e.status === 'asking') b.push(waBtn(s.ask ? 'Ask again' : 'Ask for 3 times', 'kv-wa', Object.assign({ step: 'ask' }, id)), btn('Enter her times', 'ev-open', id, 'sm'));
+  if (e.status === 'asking') b.push(waBtn(s.ask ? 'Check availability again' : 'Check availability', 'kv-wa', Object.assign({ step: 'ask' }, id)), btn('Enter her times', 'ev-open', id, 'sm'));
   else if (e.status === 'proposed') b.push('<span class="small muted">Waiting for the client to pick one</span>', btn('Confirm for the client', 'ev-confirm', id, 'quiet sm'));
   else if (e.status === 'counter') b.push(waBtn('Ask her about this time', 'kv-wa', Object.assign({ step: 'check' }, id)) + done('check'), btn(I('tick', 'sm') + 'She can make it', 'ev-confirm', id, 'sm'), btn('Offer other times', 'ev-open', id, 'quiet sm'));
   else if (e.status === 'confirmed') {
@@ -2002,7 +2092,7 @@ function komsPage() {
   if (F.sort === 'followers') list = list.slice().sort((a, b) => kFollow(b.followers) - kFollow(a.followers));
   const on = id => camps.filter(c => picked(id, c)).map(c => c.company + ' · ' + pname(c)), n = F.col.length + (F.camp ? 1 : 0) + (F.tt ? 1 : 0) + (F.ph ? 1 : 0) + (F.size ? 1 : 0);
   const chip = (lab, a, d, on2) => '<button class="fchip" data-a="' + a + '"' + Object.keys(d).map(k => ' data-' + k + '="' + esc(d[k]) + '"').join('') + ' aria-pressed="' + !!on2 + '">' + esc(lab) + '</button>';
-  return '<div class="row between"><div><h1>KOMs</h1><p class="muted" style="margin:4px 0 0">' + all.length + ' KOMs in the directory. Add them to a project\'s shortlist from the project\'s KOMs tab.</p></div>' + btn(I('plus', 'sm') + 'Add a KOM', 'kom-edit', {}) + '</div>' +
+  return '<div class="row between"><div><h1>KOMs</h1><p class="muted" style="margin:4px 0 0">' + all.length + ' KOMs in the directory. Add them to a project\'s shortlist from the project\'s KOMs tab.</p></div><span class="row" style="gap:8px">' + (isAdmin() ? btn(I('send', 'sm') + 'Message templates', 'km-open', {}, 'ghost') : '') + btn(I('plus', 'sm') + 'Add a KOM', 'kom-edit', {}) + '</span></div>' +
     '<div class="card stack"><div class="row" style="gap:10px;flex-wrap:wrap"><div class="search" style="flex:1;min-width:220px;max-width:360px">' + I('search') + '<input id="kq" type="search" placeholder="Search name, handle, phone…" value="' + esc(S.kq || '') + '" aria-label="Search KOMs"></div>' +
     '<select data-kfsel="camp" aria-label="Campaign" style="width:auto"><option value="">Any campaign</option><option value="free"' + (F.camp === 'free' ? ' selected' : '') + '>Not on any shortlist</option>' + camps.map(c => '<option value="p:' + c.id + '"' + (F.camp === 'p:' + c.id ? ' selected' : '') + '>Chosen for ' + esc(c.company + ' · ' + pname(c)) + '</option><option value="s:' + c.id + '"' + (F.camp === 's:' + c.id ? ' selected' : '') + '>On the shortlist of ' + esc(c.company + ' · ' + pname(c)) + '</option>').join('') + '</select>' +
     '<select data-kfsel="size" aria-label="Followers" style="width:auto">' + SIZES.map(([v, l]) => '<option value="' + v + '"' + (F.size === v ? ' selected' : '') + '>' + (v ? 'Followers: ' : '') + l + '</option>').join('') + '</select>' +
@@ -2482,6 +2572,7 @@ function render() {
   if (S.modal && S.modal.kind === 'link') overlay += linkDrawer();
   if (S.modal && S.modal.kind === 'exp') overlay += expModal(S.modal);
   if (S.modal && S.modal.kind === 'ev') overlay += evModal(S.modal);
+  if (S.modal && S.modal.kind === 'kmsg') overlay += kmEditor(S.modal);
   if (S.modal && ['kom', 'slpick', 'kcfg', 'keng', 'krep', 'kd2', 'krtext', 'kvmore', 'kengage', 'krgo', 'krins'].includes(S.modal.kind)) overlay += komModals(S.modal);
   if (S.modal && S.modal.kind === 'svr') overlay += '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:520px"><h2>Rename this service</h2><p class="small muted" style="margin:0">For this project only. The quotation, invoices and portal show the new name. Task names stay as they are; rename those on each task.</p>' + field('svr-name', 'Service name', S.modal.name) + '<div class="row">' + btn('Save', 'svr-save') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>';
   if (S.modal && S.modal.kind === 'rt') { const M = S.modal, c = cAll().find(x => x.id === M.cid); overlay += '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:480px"><h2>Change start month or length</h2><p class="small muted" style="margin:0">For a project entered with the wrong first month or number of months. Invoices and work keep their month numbers and move to the new calendar months. Unsent invoices and untouched work after the new end are removed.</p><div class="meta">' + field('rt-start', 'First month', M.start, 'month') + field('rt-months', 'Length (months)', String(M.months), 'number') + '</div><p class="small" style="margin:0">Now: ' + esc(mName(c, 1)) + ' to ' + esc(mName(c, c.quote.months)) + ', ' + c.quote.months + ' month' + (c.quote.months === 1 ? '' : 's') + '.</p><div class="row">' + btn('Save', 'rt-save') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>'; }
@@ -2899,7 +2990,7 @@ function adopt(st) {
   const goQ = new URLSearchParams(location.search).get('go'); let go = goQ; try { if (goQ) sessionStorage.setItem('go', goQ); else go = sessionStorage.getItem('go'); } catch (e) {}
   if (D.me && ['admin', 'team', 'client'].includes(D.me.role) && go && !S.goDone) { S.goDone = true; try { sessionStorage.removeItem('go'); history.replaceState(history.state, '', location.pathname); } catch (e) {} setTimeout(() => { openGo(go); render(); }, 0); }
   if (!D.me || !['admin', 'team', 'client'].includes(D.me.role)) return;
-  S.brand = D.brand; S.team = D.team || []; S.catalogue = D.catalogue || []; S.allClients = D.clients || []; S.clients = S.allClients.filter(c => !c.oneoff); S.allAccounts = D.accounts || []; S.accounts = S.allAccounts.filter(a => !a.oneoff); S.payouts = D.payouts || []; S.fees = D.fees || []; S.feed = (D.feed || []).map(e => personal(e)); S.nextQuote = D.nextQuote || 0; S.invFormat = D.invFormat || ''; S.templates = D.templates || []; S.prepTemplates = D.prepTemplates || []; S.bills = D.bills || []; S.bizexp = D.bizexp || []; S.tiers = D.tiers || []; S.koms = D.koms || []; S.myBank = D.myBank || null; S.myPay = D.myPay || '';
+  S.brand = D.brand; S.team = D.team || []; S.catalogue = D.catalogue || []; S.allClients = D.clients || []; S.clients = S.allClients.filter(c => !c.oneoff); S.allAccounts = D.accounts || []; S.accounts = S.allAccounts.filter(a => !a.oneoff); S.payouts = D.payouts || []; S.fees = D.fees || []; S.feed = (D.feed || []).map(e => personal(e)); S.nextQuote = D.nextQuote || 0; S.invFormat = D.invFormat || ''; S.templates = D.templates || []; S.prepTemplates = D.prepTemplates || []; S.bills = D.bills || []; S.bizexp = D.bizexp || []; S.tiers = D.tiers || []; S.koms = D.koms || []; S.komMsgs = D.komMsgs || {}; S.myBank = D.myBank || null; S.myPay = D.myPay || '';
   cAll().forEach(c => { c.adhoc = c.adhoc || []; c.extra = c.extra || []; c.files = c.files || []; c.tasks.forEach(t => { t.desc = t.desc || ''; t.due = t.due || ''; t.history = t.history || []; t.comments = t.comments || []; t.files = t.files || []; }); });
   if (/signin=failed/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) {}
   S.role = D.me.role === 'client' ? 'client' : 'admin'; S.me = D.me.id || '';
@@ -3080,7 +3171,8 @@ const ACT = {
   'ev-slot-del'(d) { evSync(); S.modal.slots.splice(+d.i, 1); },
   async 'ev-save'() { const M = evSync(), c = cAll().find(x => x.id === M.cid), e = M.id && c ? (c.events || []).find(z => z.id === M.id) : null, st = M.status || (e ? (e.status === 'counter' ? 'proposed' : ['proposed', 'asking'].includes(e.status) ? e.status : 'confirmed') : 'confirmed'), prop = st === 'proposed';
     if (komOn(c) && !M.kid && !(e && e.kid)) { toast('Choose the KOM.'); return; }
-    const r = await api('ev-save', { id: M.id || '', kid: komOn(c) ? M.kid || (e && e.kid) || '' : '', svc: M.svc || (e && e.svc) || '', film: M.film !== undefined ? M.film : !(e && e.film === false), treatment: M.treatment || '', end: M.end || '', kom: M.kom, outlet: M.outlet, attendee: M.att, manager: M.manager || '', note: M.note, status: st, slots: M.slots.filter(z => z.date) }, { cid: M.cid, msg: st === 'asking' ? 'Visit started. Send her a WhatsApp to ask for her times.' : M.id && !(e && e.status === 'asking') ? 'Visit saved.' : prop ? 'Times sent to the client to confirm.' : 'Visit added to the calendar.' }); if (r) S.modal = null; },
+    if (st === 'asking' && komOn(c) && !M.month && !(e && e.month)) M.month = TODAY.slice(0, 7);
+    const r = await api('ev-save', { id: M.id || '', kid: komOn(c) ? M.kid || (e && e.kid) || '' : '', svc: M.svc || (e && e.svc) || '', month: M.month || (e && e.month) || '', film: M.film !== undefined ? M.film : !(e && e.film === false), treatment: M.treatment || '', end: M.end || '', kom: M.kom, outlet: M.outlet, attendee: M.att, manager: M.manager || '', note: M.note, status: st, slots: M.slots.filter(z => z.date) }, { cid: M.cid, msg: st === 'asking' ? 'Visit started. Send her a WhatsApp to ask for her times.' : M.id && !(e && e.status === 'asking') ? 'Visit saved.' : prop ? 'Times sent to the client to confirm.' : 'Visit added to the calendar.' }); if (r) S.modal = null; },
   async 'ev-confirm'(d) { const r = await api('ev-confirm', { id: d.id }, { cid: d.cid, msg: 'Visit confirmed. It is on the calendar.' }); if (r) S.modal = null; },
   async 'ev-del'(d) { const r = await api('ev-del', { id: d.id }, { cid: d.cid, msg: 'Visit removed.' }); if (r) S.modal = null; },
   async 'cal-sub'(d) { S.modal = { kind: 'calsub', tok: d.renew ? '' : (S.modal && S.modal.tok) || '' }; render(); const r = await api('cal-link', { renew: !!d.renew }, { quiet: true }); if (r && r.out && S.modal && S.modal.kind === 'calsub') S.modal.tok = r.out.tok; if (d.renew) toast('New link made. The old one no longer works.'); },
@@ -3264,6 +3356,11 @@ const ACT = {
       r = await api('reel-save', { kid: M.kid, svc: M.svc, force, f: { url: v, date: val('krt-d'), stories: val('krt-n') } }, { cid: M.cid, msg: 'Post recorded.' }); }
     if (r) S.modal = null; },
   async 'kr-ok'(d) { if (S.role !== 'client' && !confirm('Approve the reel for the client?')) return 'skip'; return api('reel-review', { kid: d.kid, svc: d.svc || '', ok: true }, { cid: d.cid, msg: 'Approved. Gioia will tell her to post.' }); },
+  'km-open'() { S.modal = { kind: 'kmsg', key: 'welcome' }; },
+  'km-pick'(d) { S.modal = { kind: 'kmsg', key: d.k }; },
+  'km-ins'(d) { const t = document.getElementById('km-text'); if (!t) return 'skip'; const a = t.selectionStart, b = t.selectionEnd, ins = '{' + d.k + '}'; t.value = t.value.slice(0, a) + ins + t.value.slice(b); t.focus(); t.setSelectionRange(a + ins.length, a + ins.length); S.modal.text = t.value; const p = kmPreview(t.value), el = document.getElementById('km-prev'); if (p && el) el.textContent = p.text; return 'skip'; },
+  async 'km-save'() { const M = S.modal, t = val('km-text'); const r = await api('kmsg-save', { key: M.key, text: t }, { msg: 'Template saved.' }); if (r) S.modal = { kind: 'kmsg', key: M.key }; },
+  async 'km-reset'() { if (!confirm('Go back to the original wording for this message?')) return 'skip'; const M = S.modal, r = await api('kmsg-save', { key: M.key, text: '' }, { msg: 'Back to the original.' }); if (r) S.modal = { kind: 'kmsg', key: M.key }; },
   'kr-go'(d) { S.modal = { kind: 'krgo', cid: d.cid, kid: d.kid, svc: d.svc || '' }; },
   async 'kgo-send'() { const M = S.modal, c = cAll().find(z => z.id === M.cid), kd = kdir(M.kid) || {}, on = val('kgo-d'); if (!on) { toast('Choose the date she should post.'); return 'skip'; }
     await waTo(kd.phone, reelMsg(c, M.kid, 'go', M.svc, on), kd.name); const r = await api('reel-save', { kid: M.kid, svc: M.svc, f: { go: 1, postOn: on } }, { cid: c.id, msg: 'Saved.' }); if (r) S.modal = null; },
@@ -3398,6 +3495,7 @@ document.addEventListener('input', e => {
   document.querySelectorAll('.helpsec').forEach(sec => { let n = 0; sec.querySelectorAll('details.faq').forEach(d => { const hit = !q || d.textContent.toLowerCase().includes(q); d.hidden = !hit; d.open = !!q && hit; if (hit) n++; }); sec.hidden = !n; if (n) any = true; });
   const none = document.getElementById('help-none'); if (none) none.hidden = any;
 });
+document.addEventListener('input', e => { if (e.target.id === 'km-text' && S.modal && S.modal.kind === 'kmsg') { S.modal.text = e.target.value; const p = kmPreview(e.target.value), el = document.getElementById('km-prev'); if (p && el) el.textContent = p.text; } });
 document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.kfsel; if (k) { S.kf[k] = e.target.value; render(); } });
 document.addEventListener('input', e => { if (e.target.id === 'gsearch') { S.q = e.target.value; renderSearch(); } else if (e.target.dataset.mtq) { S.mtq = e.target.value; render(); } else if (e.target.dataset.mlq) { S.mlQ = e.target.value; S.mlN = 8; render(); } else if (e.target.dataset.acq) { S.acq = e.target.value; render(); } else if (e.target.dataset.iq) { S.iq = e.target.value; render(); const el = document.querySelector('[data-iq]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } else if (e.target.dataset.afq) { S.afq = e.target.value; render(); } else if (e.target.id === 'kq' || e.target.id === 'slq') { const id = e.target.id; if (id === 'kq') S.kq = e.target.value; else { komSlSync(); S.modal.q = e.target.value; } render(); const el = document.getElementById(id); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } });
 async function uploadFiles(key, files) {
