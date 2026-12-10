@@ -281,7 +281,7 @@ const feedIcon = t => /payment|paid|invoice|deposit|fee/i.test(t) ? 'coins' : /u
 function clientOverview(c, open, awaiting, tosend) {
   const svcOf = id => ql(c, id) || (id === 'prep' ? { name: 'Preparation', billing: 'prep' } : id === 'general' ? { name: 'Other tasks', billing: 'general' } : { name: 'Tasks' });
   const item = (ic, title, sub, b) => '<div class="carow"><span class="oico">' + I(ic) + '</span><span class="cat"><b>' + esc(title) + '</b><span class="small muted">' + esc(sub) + '</span></span>' + b + '</div>';
-  const items = awaiting.map(t => item(wsIcon(svcOf(t.svc)), t.title, short(svcOf(t.svc)) + ' · ready for your approval', btn('Review', 'task', { id: t.id, cid: c.id })));
+  const items = [komTodoRows(c, komTodos(c))].filter(Boolean).concat(awaiting.map(t => item(wsIcon(svcOf(t.svc)), t.title, short(svcOf(t.svc)) + ' · ready for your approval', btn('Review', 'task', { id: t.id, cid: c.id }))));
   // tasks due soon: the client's own tasks (to send or check), overdue or due in the next two weeks
   const dueOf = t => { const cs = L.staged(t) && L.curStage(t); return (cs && cs.due) || t.due || ''; }, soon = new Date(Date.now() + 3 * 864e5 + 8 * 3600e3).toISOString().slice(0, 10);
   const dated = tosend.filter(t => dueOf(t) && dueOf(t) <= soon).sort((a, b) => dueOf(a).localeCompare(dueOf(b))), dueList = dated, rest = tosend.length - dueList.length;
@@ -293,8 +293,8 @@ function clientOverview(c, open, awaiting, tosend) {
   const when = v => { const d = new Date(v), t = d.toLocaleTimeString('en-SG', { hour: 'numeric', minute: '2-digit' }), y = new Date(); y.setDate(y.getDate() - 1); return (d.toDateString() === new Date().toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3)) + ', ' + t; };
   const feed = S.feed.filter(e => e.cid === c.id && !e.internal && !e.priv && !e.rem).slice(0, 5);
   const sec = t => '<div class="csec"><h2>' + t + '</h2><span></span></div>';
-  return '<div><h1>Welcome, ' + esc(c.contact || c.company) + '</h1><p class="muted" style="margin:6px 0 0">Here is your project at a glance.</p></div>' +
-    '<div class="covgrid"><div class="stack" style="gap:18px">' + sec('Ready for approval') + '<div class="card cabox">' + (items.join('') || '<p class="muted" style="margin:0;padding:8px 4px">Nothing to approve right now. We will let you know when something is ready.</p>') + '</div>' +
+  return '<div><h1>Welcome, ' + esc((D.me && D.me.name) || c.contact || c.company) + '</h1><p class="muted" style="margin:6px 0 0">Here is your project at a glance.</p></div>' +
+    '<div class="covgrid"><div class="stack" style="gap:18px">' + sec(komTodos(c).length ? 'Waiting for you' : 'Ready for approval') + '<div class="card cabox">' + (items.join('') || '<p class="muted" style="margin:0;padding:8px 4px">Nothing to approve right now. We will let you know when something is ready.</p>') + '</div>' +
     sec('Tasks due soon') + '<div class="card cabox">' + (dueItems.join('') || '<p class="muted" style="margin:0;padding:8px 4px">Nothing due in the next 3 days.</p>') + (rest > 0 ? '<button class="cdrow" data-a="ptab" data-t="tasks" style="grid-template-columns:1fr 16px"><span class="small">' + rest + (dueList.length ? ' more ' : ' ') + (rest === 1 ? 'task' : 'tasks') + ' for you later on · see all</span>' + I('chev', 'sm') + '</button>' : '') + '</div>' +
     sec('Project progress') + '<div class="stack" style="gap:10px"><div class="row between"><span><b>' + done + ' of ' + open.length + '</b> tasks completed</span><span>' + pct + '%</span></div><div class="obar"><i style="width:' + pct + '%"></i></div></div><div class="card cabox" style="padding:4px 18px">' + (ws || '<p class="muted" style="margin:8px 0">Your deliverables will show here once work begins.</p>') + '</div></div>' +
     '<div class="stack cside" style="gap:18px">' + sec('Recent updates') + '<div class="ctl">' + (feed.map(e => '<div class="ctli"><span class="dot"></span><span>' + esc(e.text) + '<span class="small muted" style="display:block">' + when(e.at) + '</span></span></div>').join('') || '<p class="muted" style="margin:0">Updates on your project will show here.</p>') + '</div>' +
@@ -461,7 +461,7 @@ function feedAv(e, st) {
   const m = (String(e.by || '').startsWith('m:') && member(e.by.slice(2))) || (S.team || []).find(z => z.name === e.who);
   return m && m.pic ? '<span class="av pic"' + st + ' title="' + esc(m.name) + '">' + picImg(m.pic, m.name) + '</span>' : '<span class="av"' + st + '>' + esc(initials(e.who)) + '</span>';
 }
-const feedWho = e => e.client ? ((cAll().find(x => x.id === e.cid) || {}).contact || 'Client') : e.who;
+const feedWho = e => e.client ? (e.who && e.who !== 'Client' ? e.who : (cAll().find(x => x.id === e.cid) || {}).contact || 'Client') : e.who;
 // admins: tasks deleted in the last 30 days, each with a Recover button
 function trashHtml(c) {
   if (!isAdmin()) return '';
@@ -1232,6 +1232,7 @@ Add team members on the Team page with their Google email; they get a welcome em
 - **Welcome message:** the first Check availability to a KOM tells her she has been selected, with About the campaign (Campaign rules) and the media brief, and asks for her times. Later visits get the short version.
 - **Reel:** Add the draft link. The client approves it or asks for changes, up to the rounds in the rules. Use **Send her the changes**, then **Tell her to post** (choose the date she posts), then **Add the post link**.
 - **Message templates:** KOMs → Message templates (admins). Edit the wording of every message, with a live preview. Placeholders such as {name}, {brand} and {date} are filled in for you; a line whose placeholder has nothing to fill is left out. Go back to the original any time.
+- **What the client sees:** visit times to confirm, reels to review and KOMs still to choose appear on their Overview and Tasks tab, with a count on KOMs. Everyone who signs in for the client sees the same, and each action is recorded under the name of the person who took it.
 - **Insights:** after she posts, **Ask for her insights** sends a WhatsApp asking for a screenshot of the post's insights. The onsite manager is reminded on the day set in Campaign rules (7 days after posting). Add the screenshot link and the client sees it on the reel.
 - **Paid KOMs:** set what she receives with the Unpaid/Paid button on her card. When she posts, her fee goes into Fees & payouts under her name, ready to pay.`],
     ['Calendar', `One calendar with four layers you switch on and off: **Appointments** (KOM visits), **Live streams** (live stream sessions), **Publishing** (when content goes live) and **Deadlines** (due dates). It opens on Publishing, plus Appointments and Live streams for projects that have them. Tick Deadlines to add due dates. Your choice stays while you move around the app.
@@ -1664,7 +1665,7 @@ function bellMenu() {
   return '<div class="menu bellmenu"><div class="row between" style="padding:4px 8px 8px"><h3>Notifications' + (un ? ' <span class="small muted" style="font-weight:400">· ' + un + ' unread</span>' : '') + '</h3>' + (un ? '<span class="row" style="gap:12px"><button class="link small" data-a="bell-only">' + (only ? 'Show all' : 'Unread only') + '</button><button class="link small" data-a="seen-all">Mark all as read</button></span>' : '') + '</div>' + (!list.length ? '<p class="muted small" style="padding:8px">You are all caught up.</p>' : '') + list.map((e, i) => '<button class="mi nitem' + (unreadFor(e, v) ? ' unread' : '') + '" data-a="note-open" data-i="' + i + '" data-cid="' + e.cid + '">' + feedAv(e) + '<span><span>' + esc(feedWho(e)) + ' · ' + esc(e.text) + '</span><br><span class="small muted">' + esc((cAll().find(c => c.id === e.cid) || {}).company || '') + ' · ' + fmtAt(e.at) + '</span></span></button>').join('') + '<p class="small muted" style="padding:6px 8px 0;margin:0">Each of these is also emailed.</p></div>';
 }
 function topRight() {
-  const n = S.feed.filter(e => unreadFor(e, viewer())).length, who = S.role === 'client' ? client().contact : member(S.me).name;
+  const n = S.feed.filter(e => unreadFor(e, viewer())).length, who = S.role === 'client' ? (D.me && D.me.name) || client().contact : member(S.me).name;
   return '<div class="row" style="gap:6px;margin-left:auto;position:relative"><div style="position:relative"><button class="iconbtn" data-a="menu" data-m="bell" aria-label="Notifications">' + I('bell') + (n ? '<span class="badge">' + n + '</span>' : '') + '</button>' + (S.menu === 'bell' ? bellMenu() : '') + '</div><div style="position:relative"><button class="me" data-a="menu" data-m="me" aria-label="Account and view switcher"><span class="av lg' + (D.me.pic ? ' pic' : '') + '">' + (D.me.pic ? picImg(D.me.pic, who) : initials(who)) + '</span>' + I('down', 'sm') + '</button>' + (S.menu === 'me' ? meMenu() : '') + '</div></div>';
 }
 function staffShell() {
@@ -1745,7 +1746,8 @@ function portalTasks(c) {
   const ps = S.pws ? ql(c, S.pws) : null, pm = ps && ps.billing === 'monthly' && !ps.adhoc ? portalMonths(c, ps) : null;
   const all = c.tasks.filter(t => canSee(c, t) && (!S.pws || t.svc === S.pws) && (!pm || t.m === pm.m)).sort((a, b) => cRank(a) - cRank(b) || ((a.due || '9') < (b.due || '9') ? -1 : 1));
   const shown = S.ptg ? all.filter(t => tGroup(t) === S.ptg) : all;
-  return '<div><h1>Tasks</h1><p class="muted" style="margin:4px 0 0">Review work, send what\'s needed and give your approvals.</p></div>' +
+  const kt = komTodos(c);
+  return '<div><h1>Tasks</h1><p class="muted" style="margin:4px 0 0">Review work, send what\'s needed and give your approvals.</p></div>' + (kt.length ? '<div class="card cabox"><h3 style="margin:0 0 6px">For your KOM campaign</h3>' + komTodoRows(c, kt) + '</div>' : '') +
     '<label class="wsselect" for="p-ws">' + I('layers') + '<span style="flex:1;display:flex;flex-direction:column"><span class="small muted">Deliverable</span><select id="p-ws" data-pws="1"><option value="">All deliverables</option>' + wsList(c).map(s => '<option value="' + esc(s.id) + '"' + (S.pws === s.id ? ' selected' : '') + '>' + esc(short(s)) + '</option>').join('') + '</select></span></label>' +
     (pm ? pm.tabs : '') + (pm && pm.locked ? pm.locked : chipsHtml(all, S.ptg, 'p-group', S.role === 'client' ? CGROUPS : null) + taskTable(shown.map(t => ({ c, t })), 'assignee')) + '<p class="small muted" style="margin:0">' + (pm ? 'Each month unlocks once its invoice is paid.' : 'Choose a deliverable to see it month by month. Each month unlocks once its invoice is paid.') + '</p>';
 }
@@ -1758,7 +1760,7 @@ function portalShell() {
     const pbody = S.ptab === 'help' ? helpPage() : S.ptab === 'details' ? '<h1>My details</h1><div class="card stack" style="max-width:560px">' + field('d-company', 'Company', c.company) + field('d-contact', 'Contact person', c.contact) + field('d-phone', 'Phone', c.phone) + field('d-website', 'Website', c.website) + '<p class="small muted" style="margin:0">Signed in with Google.</p><div>' + btn('Save details', 'save-details') + '</div></div>' + emailPrefCard() : proposalPage(c);
     return '<div class="app"><aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + ptabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (S.ptab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span></button>').join('') + '</aside><div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + (S.clients.length > 1 ? projectSwitch(c) : '') + '</div>' + topRight() + '</header><main class="page">' + pbody + '</main></div></div>';
   }
-  const awaiting = open.filter(t => t.status === 'awaiting'), tosend = open.filter(t => ['cdraft', 'creview'].includes(t.status)), n = awaiting.length + tosend.length;
+  const awaiting = open.filter(t => t.status === 'awaiting'), tosend = open.filter(t => ['cdraft', 'creview'].includes(t.status)), kt = komTodos(c), n = awaiting.length + tosend.length + kt.length;
   const rp = L.renewals(c).find(r => ['sent', 'changes', 'declined'].includes(r.status)) || (S.ptab === 'renewal' && L.renewals(c).filter(r => r.status === 'accepted').pop());
   if (S.ptab === 'renewal' && !rp) S.ptab = 'overview';
   const tabs = [['overview', 'Overview', 'home'], ...(rp ? [['renewal', 'Renewal proposal', 'refresh']] : []), ...(komOn(c) ? [['koms', 'KOMs', 'camera']] : []), ['calendar', 'Calendar', 'cal'], ['workspaces', 'Deliverables', 'layers'], ['tasks', 'Tasks', 'check'], ['files', 'Files', 'folder'], ['invoices', 'Invoices', 'receipt'], ...(c.quote.status === 'accepted' ? [['proposal', 'Proposal', 'doc']] : []), ['details', 'My details', 'user'], ['help', 'Help', 'help']];
@@ -1777,7 +1779,7 @@ function portalShell() {
   else if (S.ptab === 'invoices') body = '<h1>Invoices</h1>' + invoicesTab(c, true);
   else if (S.ptab === 'help') body = helpPage();
   else body = '<h1>My details</h1><div class="card stack" style="max-width:560px">' + field('d-company', 'Company', c.company) + field('d-contact', 'Contact person', c.contact) + field('d-phone', 'Phone', c.phone) + field('d-website', 'Website', c.website) + '<p class="small muted" style="margin:0">Signed in with Google.</p><div>' + btn('Save details', 'save-details') + '</div></div>' + emailPrefCard();
-  const side = '<aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + tabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (curTab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span>' + (k === 'renewal' && rp.status === 'sent' ? '<span class="badge">1</span>' : k === 'overview' && n ? '<span class="badge">' + n + '</span>' : k === 'tasks' && awaiting.length ? '<span class="badge">' + awaiting.length + '</span>' : '') + '</button>').join('') + '</aside>';
+  const side = '<aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + tabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (curTab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span>' + (k === 'renewal' && rp.status === 'sent' ? '<span class="badge">1</span>' : k === 'overview' && n ? '<span class="badge">' + n + '</span>' : k === 'tasks' && awaiting.length + kt.length ? '<span class="badge">' + (awaiting.length + kt.length) + '</span>' : k === 'koms' && kt.length ? '<span class="badge">' + kt.length + '</span>' : '') + '</button>').join('') + '</aside>';
   return '<div class="app">' + side + '<div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + (S.clients.length > 1 ? projectSwitch(c) : '<span class="small muted">' + esc(pname(c)) + '</span>') + '</div>' + topRight() + '</header><main class="page">' + body + '</main></div></div>';
 }
 /* ---------- drawers ---------- */
@@ -2051,6 +2053,18 @@ function engageCard(c, brands) {
     '<div class="ktiles">' + goals.map(b => { const n = E.reels.filter(r => r.svc === b.id && met(r)).length; return ntile('chat', n >= E.goals[b.id] ? 'ok' : '', esc(brandOf(c, b.id)) + ' reels', n + ' of ' + E.goals[b.id]); }).join('') + '</div>' +
     (E.reels.length ? '<div class="tscroll"><table class="tbl"><thead><tr><th>Reel</th><th>Brand</th><th>Posted</th><th class="right">Likes + comments</th><th>KOMs engaged</th>' + (cl ? '' : '<th></th>') + '</tr></thead><tbody>' + E.reels.filter(r => brands.some(b => b.id === r.svc)).sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(r => '<tr><td><a href="' + esc(r.url) + '" target="_blank" rel="noopener">Open</a></td><td>' + esc(brandOf(c, r.svc)) + '</td><td>' + (r.date ? dshort(r.date) : '') + '</td><td class="right num">' + (met(r) ? '<span class="ok">' + I('tick', 'sm') + ' ' : '<span>') + r.count + ' / ' + E.min + '</span></td><td class="small">' + (r.kids || []).length + '</td>' + (cl ? '' : '<td class="right">' + btn('Update', 'kg-open', { cid: c.id, id: r.id }, 'quiet sm') + '</td>') + '</tr>').join('') + '</tbody></table></div>' : '<p class="small muted" style="margin:0">' + (cl ? 'Your reels and their engagement will show here.' : 'Add each reel the brand posts, then update its likes and comments.') + '</p>') + '</div>';
 }
+function komTodos(c) {
+  if (!komOn(c)) return [];
+  const k = komCfg(c), out = [], picked = k.list.filter(z => z.state === 'picked').length, multi = kBrands(c).length > 1, nm = kid => (kdir(kid) || {}).name || 'KOM';
+  if (k.limit && picked < k.limit && k.list.length > picked) out.push({ ic: 'users', title: 'Choose your KOMs', sub: picked + ' of ' + k.limit + ' chosen', b: 'Choose', t: 'koms' });
+  const seen = new Set();
+  (c.events || []).filter(e => e.status === 'proposed' && e.date >= TODAY).forEach(e => { const g = e.gid || e.id; if (seen.has(g)) return; seen.add(g); const n = e.gid ? c.events.filter(z => z.gid === e.gid && z.date >= TODAY).length : 1;
+    out.push({ ic: 'cal', title: 'Confirm a visit time: ' + e.kom, sub: (multi ? brandOf(c, e.svc) + ' · ' : '') + n + ' time' + (n === 1 ? '' : 's') + ' to choose from', b: 'Choose a time', t: 'koms' }); });
+  k.list.filter(z => z.state === 'picked').forEach(z => (kBrands(c).length ? kBrands(c).map(b => b.id) : ['']).forEach(svc => { const r = komEng(c, z.kid, svc).reel;
+    if (r.status === 'review') out.push({ ic: 'camera', title: 'Review the reel: ' + nm(z.kid), sub: (multi ? brandOf(c, svc) + ' · ' : '') + 'ready for your approval', b: 'Review', t: 'koms' }); }));
+  return out;
+}
+const komTodoRows = (c, list) => list.map(x => '<div class="carow"><span class="oico gold">' + I(x.ic) + '</span><span class="cat"><b>' + esc(x.title) + '</b><span class="small muted">' + esc(x.sub) + '</span></span>' + btn(x.b, 'ptab', { t: x.t }) + '</div>').join('');
 function komTab(c) {
   const cl = S.role === 'client', k = komCfg(c), list = k.list, picked = list.filter(z => z.state === 'picked'), lim = k.limit, all = kBrands(c);
   if (S.kb && !all.some(b => b.id === S.kb)) S.kb = '';
@@ -2058,6 +2072,8 @@ function komTab(c) {
   const reels = picked.flatMap(z => keys.map(svc => komEng(c, z.kid, svc).reel)), posted = reels.filter(r => r.status === 'posted').length, toRev = reels.filter(r => r.status === 'review').length;
   const film = (c.events || []).filter(e => e.film !== false && e.status === 'done').length;
   let h = '<div class="row between" style="margin-bottom:4px;align-items:flex-start"><div class="ktiles">' + ntile('users', '', 'KOMs chosen', picked.length + (lim ? ' of ' + lim : '')) + ntile('cal', '', k.onsite ? 'Onsite visits' : 'Visits done', film + (k.onsite ? ' of ' + k.onsite : '')) + ntile('tick', 'ok', 'Reels posted', posted + ' of ' + reels.length) + (toRev ? ntile('clock', 'gold', cl ? 'Reels to review' : 'With the client', toRev) : '') + '</div>' + (cl ? '' : btn(I('cog', 'sm') + 'Campaign rules', 'kc-open', { cid: c.id }, 'quiet')) + '</div>';
+  { const briefs = (all.length ? all : [{ id: '' }]).map(b => [brandOf(c, b.id), kRules(c, b.id).brief]).filter(z => z[1]);
+    if (k.intro || briefs.length) h += '<details class="card kabout"' + (S.kAbout ? ' open' : '') + '><summary data-a="kabout-tog"><b>About the campaign</b>' + (cl ? '' : ' <span class="small muted">· edit in Campaign rules</span>') + '</summary><div class="stack" style="gap:8px;margin-top:10px">' + (k.intro ? '<p style="margin:0;white-space:pre-wrap">' + esc(k.intro) + '</p>' : '') + (briefs.length ? '<div class="row" style="gap:14px;flex-wrap:wrap">' + briefs.map(([n2, u]) => '<a href="' + esc(u) + '" target="_blank" rel="noopener" class="row" style="gap:6px">' + I('doc', 'sm') + esc(n2) + ' project summary and media brief</a>').join('') + '</div>' : '') + '</div></details>'; }
   if (all.length > 1) h += '<div class="chips" style="margin:6px 0 12px">' + [['', 'All brands']].concat(all.map(b => [b.id, brandOf(c, b.id)])).map(([v, l]) => '<button class="fchip" data-a="kb-set" data-v="' + v + '" aria-pressed="' + ((S.kb || '') === v) + '">' + esc(l) + '</button>').join('') + '</div>';
   const revList = cl ? picked.flatMap(z => keys.filter(svc => komEng(c, z.kid, svc).reel.status === 'review').map(svc => ({ kid: z.kid, svc }))) : [];
   if (revList.length) h += '<div class="card stack" style="border-color:#efdcbc"><h2 style="margin:0">Reels waiting for your review</h2>' + revList.map(z => '<div><b>' + esc((kdir(z.kid) || {}).name || '') + '</b>' + (all.length > 1 ? ' <span class="small muted">· ' + esc(brandOf(c, z.svc)) + '</span>' : '') + reelBlock(c, z.kid, z.svc) + '</div>').join('') + '</div>';
@@ -3325,6 +3341,7 @@ const ACT = {
   async 'ke-save'() { const M = S.modal, r = await api('eng-save', { kid: M.kid, svc: M.svc, f: { pay: val('ke-pay'), amount: val('ke-amount'), product: val('ke-product'), note: val('ke-note') } }, { cid: M.cid, msg: 'Saved.' }); if (r) S.modal = null; },
   'kv-new'(d) { S.modal = { kind: 'ev', cid: d.cid, fixed: true, kid: d.kid, svc: d.svc || '', status: 'asking' }; },
   'kb-set'(d) { S.kb = d.v || ''; },
+  'kabout-tog'() { S.kAbout = !S.kAbout; },
   'kf-col'(d) { const F = S.kf; F.col = F.col.includes(d.w) ? F.col.filter(z => z !== d.w) : F.col.concat([d.w]); },
   'kf-tog'(d) { S.kf[d.k] = !S.kf[d.k]; },
   'kf-clear'() { S.kf = null; S.kq = ''; },
