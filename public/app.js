@@ -282,6 +282,15 @@ const feedIcon = t => /payment|paid|invoice|deposit|fee/i.test(t) ? 'coins' : /u
 const cProjects = () => S.clients.filter(z => hasAccess(z));
 function cWaiting(p) { const open = p.tasks.filter(t => canSee(p, t)); return { open, awaiting: open.filter(t => t.status === 'awaiting'), tosend: open.filter(t => ['cdraft', 'creview'].includes(t.status)), kt: komTodos(p) }; }
 const cWaitN = p => { const w = cWaiting(p); return w.awaiting.length + w.tosend.length + w.kt.length; };
+// the client's projects as a row of buttons at the top of every page, with what is waiting in each; Overview also offers All projects
+function projBar(c) {
+  const ps = S.clients; if (ps.length < 2) return '';
+  const all = S.ptab === 'overview' && cProjects().length > 1 && S.pall !== false;
+  const chip = (on, a, d, label, extra) => '<button class="pbchip' + (on ? ' on' : '') + '" data-a="' + a + '"' + Object.keys(d).map(k => ' data-' + k + '="' + esc(d[k]) + '"').join('') + ' aria-pressed="' + on + '">' + label + (extra || '') + '</button>';
+  return '<nav class="projbar" aria-label="Your projects"><span class="pblab">' + I('layers', 'sm') + 'Projects</span><div class="pbrow">' +
+    (S.ptab === 'overview' && cProjects().length > 1 ? chip(all, 'pb-all', {}, 'All projects', (n => n ? '<span class="pbn">' + n + '</span>' : '')(cProjects().reduce((a, p) => a + cWaitN(p), 0))) : '') +
+    ps.map(p => { const n = hasAccess(p) ? cWaitN(p) : 0, newp = !hasAccess(p) && ['sent', 'changes'].includes(p.quote.status); return chip(!all && p.id === c.id, 'pb-go', { cid: p.id }, esc(pname(p)), n ? '<span class="pbn">' + n + '</span>' : newp ? '<span class="pbnew">New proposal</span>' : ''); }).join('') + '</div></nav>';
+}
 function clientHome() {
   const ps = cProjects(), sec = t => '<div class="csec"><h2>' + t + '</h2><span></span></div>', tag = p => '<span class="ptag">' + esc(pname(p)) + '</span>';
   const svcOf = (p, id) => ql(p, id) || (id === 'prep' ? { name: 'Preparation', billing: 'prep' } : id === 'general' ? { name: 'Other tasks', billing: 'general' } : { name: 'Tasks' });
@@ -1783,7 +1792,7 @@ function portalShell() {
     const ptabs = [['proposal', c.quote.status === 'accepted' ? 'Proposal and invoices' : 'Your proposal', 'doc'], ['details', 'My details', 'user'], ['help', 'Help', 'help']];
     PTABS = ptabs.map(x => x.slice(0, 3));
     const pbody = S.ptab === 'help' ? helpPage() : S.ptab === 'details' ? '<h1>My details</h1><div class="card stack" style="max-width:560px">' + field('d-company', 'Company', c.company) + field('d-contact', 'Contact person', c.contact) + field('d-phone', 'Phone', c.phone) + field('d-website', 'Website', c.website) + '<p class="small muted" style="margin:0">Signed in with Google.</p><div>' + btn('Save details', 'save-details') + '</div></div>' + emailPrefCard() : proposalPage(c);
-    return '<div class="app"><aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + ptabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (S.ptab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span></button>').join('') + '</aside><div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + (S.clients.length > 1 ? projectSwitch(c) : '') + '</div>' + topRight() + '</header><main class="page">' + pbody + '</main></div></div>';
+    return '<div class="app"><aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + ptabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (S.ptab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span></button>').join('') + '</aside><div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + '</div>' + topRight() + '</header>' + projBar(c) + '<main class="page">' + pbody + '</main></div></div>';
   }
   const awaiting = open.filter(t => t.status === 'awaiting'), tosend = open.filter(t => ['cdraft', 'creview'].includes(t.status)), kt = komTodos(c), n = cProjects().length > 1 ? cProjects().reduce((a, p) => a + cWaitN(p), 0) : awaiting.length + tosend.length + kt.length;
   const rp = L.renewals(c).find(r => ['sent', 'changes', 'declined'].includes(r.status)) || (S.ptab === 'renewal' && L.renewals(c).filter(r => r.status === 'accepted').pop());
@@ -1793,7 +1802,7 @@ function portalShell() {
   const curTab = S.ptab === 'task' ? 'tasks' : S.ptab;
   let body;
   if (S.ptab === 'task') body = taskPage(c, c.tasks.find(x => x.id === S.tid));
-  else if (S.ptab === 'overview' && cProjects().length > 1) body = (rp && rp.status === 'sent' ? '<div class="card row between prepcard"><span class="row" style="gap:12px;flex-wrap:nowrap">' + I('refresh') + '<span><b>Your renewal proposal is ready</b></span></span>' + btn('View renewal', 'ptab', { t: 'renewal' }) + '</div>' : '') + clientHome();
+  else if (S.ptab === 'overview' && cProjects().length > 1 && S.pall !== false) body = (rp && rp.status === 'sent' ? '<div class="card row between prepcard"><span class="row" style="gap:12px;flex-wrap:nowrap">' + I('refresh') + '<span><b>Your renewal proposal is ready</b></span></span>' + btn('View renewal', 'ptab', { t: 'renewal' }) + '</div>' : '') + clientHome();
   else if (S.ptab === 'overview') body = (rp && rp.status === 'sent' ? '<div class="card row between prepcard"><span class="row" style="gap:12px;flex-wrap:nowrap">' + I('refresh') + '<span><b>Your renewal proposal is ready</b><br><span class="small muted">' + rp.months + ' more months, ' + mName(c, c.quote.months + 1) + ' to ' + mName(c, c.quote.months + rp.months) + '. Have a look and let us know.</span></span></span>' + btn('View renewal', 'ptab', { t: 'renewal' }) + '</div>' : '') + clientOverview(c, open, awaiting, tosend);
   else if (S.ptab === 'renewal') body = proposalPage(c, rp);
   else if (S.ptab === 'proposal') body = proposalPage(c, null, true);
@@ -1806,7 +1815,7 @@ function portalShell() {
   else if (S.ptab === 'help') body = helpPage();
   else body = '<h1>My details</h1><div class="card stack" style="max-width:560px">' + field('d-company', 'Company', c.company) + field('d-contact', 'Contact person', c.contact) + field('d-phone', 'Phone', c.phone) + field('d-website', 'Website', c.website) + '<p class="small muted" style="margin:0">Signed in with Google.</p><div>' + btn('Save details', 'save-details') + '</div></div>' + emailPrefCard();
   const side = '<aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + tabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (curTab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span>' + (k === 'renewal' && rp.status === 'sent' ? '<span class="badge">1</span>' : k === 'overview' && n ? '<span class="badge">' + n + '</span>' : k === 'tasks' && awaiting.length + kt.length ? '<span class="badge">' + (awaiting.length + kt.length) + '</span>' : k === 'koms' && kt.length ? '<span class="badge">' + kt.length + '</span>' : '') + '</button>').join('') + '</aside>';
-  return '<div class="app">' + side + '<div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + (S.clients.length > 1 ? projectSwitch(c) : '<span class="small muted">' + esc(pname(c)) + '</span>') + '</div>' + topRight() + '</header><main class="page">' + body + '</main></div></div>';
+  return '<div class="app">' + side + '<div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + (S.clients.length > 1 ? '' : '<span class="small muted">' + esc(pname(c)) + '</span>') + '</div>' + topRight() + '</header>' + projBar(c) + '<main class="page">' + body + '</main></div></div>';
 }
 /* ---------- drawers ---------- */
 // the client's Approve / Request changes buttons, with how many revision rounds are left
@@ -2670,6 +2679,7 @@ window.addEventListener('popstate', e => { const st = e.state; if (!st || !st.ap
 /* a short walkthrough the first time a client opens their portal; it can be replayed from the profile menu */
 const TOURS = {
   portal: [
+    ['.projbar', 'Your projects', 'Your projects with us are along the top, with a count of what is waiting in each. Tap one to see it. On Overview, All projects shows everything together.'],
     ['[data-t="overview"]', 'Start here', 'Anything waiting for you, such as a draft to send or work to approve, shows on your Overview, with a count beside it. If you have more than one project with us, it covers all of them.'],
     ['[data-t="koms"]', 'KOMs', 'Choose your KOMs from the shortlist we prepare, confirm their visit times, and review each reel before she posts it.'],
     ['[data-t="calendar"]', 'Calendar', 'When your content goes live, your due dates, live streams and any visits. Tap a label at the top to hide or show it, and if you have more than one project, choose one or all. If we propose visit times, tap Confirm on the one that suits you, or suggest another time if none work. You can also add it to your Google Calendar.'],
@@ -3367,6 +3377,9 @@ const ACT = {
   async 'ke-save'() { const M = S.modal, r = await api('eng-save', { kid: M.kid, svc: M.svc, f: { pay: val('ke-pay'), amount: val('ke-amount'), product: val('ke-product'), note: val('ke-note') } }, { cid: M.cid, msg: 'Saved.' }); if (r) S.modal = null; },
   'kv-new'(d) { S.modal = { kind: 'ev', cid: d.cid, fixed: true, kid: d.kid, svc: d.svc || '', status: 'asking' }; },
   'kb-set'(d) { S.kb = d.v || ''; },
+  'pb-all'() { S.pall = true; },
+  'pb-go'(d) { const p = S.clients.find(z => z.id === d.cid); if (!p) return 'skip'; S.cid = p.id; S.pall = false; S.moreOpen = false; S.tid = '';
+    if (!hasAccess(p)) S.ptab = 'proposal'; else if (S.ptab === 'koms' && !komOn(p)) S.ptab = 'overview'; else if (['task', 'renewal'].includes(S.ptab)) S.ptab = 'overview'; },
   'p-go'(d) { if (d.cid) S.cid = d.cid; S.ptab = d.t || 'overview'; S.moreOpen = false; const mn = document.querySelector('.main'); if (mn) mn.scrollTop = 0; window.scrollTo(0, 0); },
   'kabout-tog'() { S.kAbout = !S.kAbout; },
   'kf-col'(d) { const F = S.kf; F.col = F.col.includes(d.w) ? F.col.filter(z => z !== d.w) : F.col.concat([d.w]); },

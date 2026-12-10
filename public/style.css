@@ -1155,3 +1155,15 @@ select[data-kfsel="camp"]{max-width:300px}
 @media (max-width:600px){.carow{grid-template-columns:40px minmax(0,1fr);gap:12px}.carow>.btn{grid-column:2;justify-self:start}.carow .oico{width:40px;height:40px}.cat{padding-left:12px}}
 .ctli>span{overflow-wrap:anywhere;min-width:0}
 @media (max-width:600px){.pswitch{max-width:calc(100vw - 150px);min-width:0}.pswitch select{min-width:0;width:100%;text-overflow:ellipsis}}
+/* the client's projects, always in view at the top of the page */
+.projbar{position:sticky;top:77px;z-index:4;display:flex;align-items:center;gap:12px;padding:10px 28px;background:var(--card);border-bottom:1px solid var(--line)}
+.pblab{display:inline-flex;align-items:center;gap:6px;font:600 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);flex:none}
+.pbrow{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.pbrow::-webkit-scrollbar{display:none}
+.pbchip{display:inline-flex;align-items:center;gap:8px;flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;font:500 14px var(--body);cursor:pointer;white-space:nowrap}
+.pbchip:hover{border-color:#cdbfa5}
+.pbchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pbn{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#c98a1e;color:#fff;font-size:12px;font-weight:700}
+.pbnew{font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;background:var(--warn-bg);color:var(--warn)}
+.pbchip.on .pbnew{background:rgba(255,255,255,.2);color:#fff}
+@media (max-width:820px){.projbar{position:static;padding:8px 12px;gap:8px}.pblab{display:none}.pbrow{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}}
