@@ -285,7 +285,7 @@ const cWaitN = p => { const w = cWaiting(p); return w.awaiting.length + w.tosend
 function clientHome() {
   const ps = cProjects(), sec = t => '<div class="csec"><h2>' + t + '</h2><span></span></div>', tag = p => '<span class="ptag">' + esc(pname(p)) + '</span>';
   const svcOf = (p, id) => ql(p, id) || (id === 'prep' ? { name: 'Preparation', billing: 'prep' } : id === 'general' ? { name: 'Other tasks', billing: 'general' } : { name: 'Tasks' });
-  const row = (ic, title, sub, p, b, gold) => '<div class="carow"><span class="oico' + (gold ? ' gold' : '') + '">' + I(ic) + '</span><span class="cat"><b>' + esc(title) + '</b><span class="small ' + (gold ? 'goldtxt' : 'muted') + '">' + tag(p) + esc(sub) + '</span></span>' + b + '</div>';
+  const row = (ic, title, sub, p, b, gold) => '<div class="carow"><span class="oico' + (gold ? ' gold' : '') + '">' + I(ic) + '</span><span class="cat"><b>' + esc(title) + '</b><span>' + tag(p) + '</span><span class="small ' + (gold ? 'goldtxt' : 'muted') + '">' + esc(sub.replace(/^ · /, '')) + '</span></span>' + b + '</div>';
   const dueOf = t => { const cs = L.staged(t) && L.curStage(t); return (cs && cs.due) || t.due || ''; }, soon = isoPlus(TODAY, 3);
   const dueTxt = d => !d ? 'No due date yet' : d < TODAY ? 'Overdue · was due ' + dshort(d) : d === TODAY ? 'Due today' : 'Due ' + dlong(d).replace(/, \d{4}$/, '');
   let waiting = [], due = [], later = 0;
