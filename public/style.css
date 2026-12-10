@@ -1113,3 +1113,10 @@ button.acr{cursor:pointer}button.acr:hover{background:var(--card-2)}
 .small.ok{color:var(--ok)} .small.bad{color:var(--crit)}
 tr.clickrow{cursor:pointer} tr.clickrow:hover td{background:var(--card-2)}
 @media (max-width:760px){.kvrow{grid-template-columns:1fr 1fr}.kvrow>.row{grid-column:1/-1}}
+.kbrands{display:grid;gap:14px}
+.kbrands.two{grid-template-columns:1fr 1fr}
+.kbrand{display:flex;flex-direction:column;gap:8px;min-width:0}
+.kbrands.two .kvrow{grid-template-columns:1fr auto;}
+.kbrands.two .kvrow>.row{grid-column:1/-1}
+.kcbrand{border-top:1px solid var(--line);padding-top:12px;gap:10px}
+@media (max-width:980px){.kbrands.two{grid-template-columns:1fr}}
