@@ -1145,3 +1145,13 @@ select[data-kfsel="camp"]{max-width:300px}
 .kmitem:hover{background:var(--card-2)} .kmitem.on{background:var(--accent-soft);border-color:var(--accent)}
 .kmprev{white-space:pre-wrap;background:#e7f6dd;border:1px solid #cfe6bf;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;max-height:300px;overflow:auto}
 @media (max-width:760px){.kmgrid{grid-template-columns:1fr}}
+.ptag{display:inline-block;background:var(--card-2);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-right:2px;font-size:11.5px;color:var(--ink)}
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:10px}
+.pcard{display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;cursor:pointer;color:inherit;font:inherit}
+.pcard:hover{border-color:#d5c9b2}
+.pcard .obar{width:100%}
+.badge.static{position:static;display:inline-flex}
+@media (max-width:900px){.covgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.carow{grid-template-columns:40px minmax(0,1fr);gap:12px}.carow>.btn{grid-column:2;justify-self:start}.carow .oico{width:40px;height:40px}.cat{padding-left:12px}}
+.ctli>span{overflow-wrap:anywhere;min-width:0}
+@media (max-width:600px){.pswitch{max-width:calc(100vw - 150px);min-width:0}.pswitch select{min-width:0;width:100%;text-overflow:ellipsis}}
