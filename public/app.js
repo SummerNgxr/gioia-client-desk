@@ -218,7 +218,7 @@ function workspacePage(c) {
 /* ---------- client pages ---------- */
 function projectSwitch(c) {
   const ps = projectsOf(c.aid);
-  return '<label class="pswitch">' + I('layers', 'sm') + '<select data-pswitch="1" aria-label="Project">' + ps.map(x => '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + esc(pname(x)) + ' · ' + esc(STATUS[x.quote.status]) + '</option>').join('') + '</select></label>';
+  return '<label class="pswitch">' + I('layers', 'sm') + '<select data-pswitch="1" aria-label="Project">' + ps.map(x => { const n = S.role === 'client' ? cWaitN(x) : 0; return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + esc(pname(x)) + (S.role === 'client' ? (n ? ' · ' + n + ' for you' : '') : ' · ' + esc(STATUS[x.quote.status])) + '</option>'; }).join('') + '</select></label>';
 }
 function clientHeader(c, tabs, cur, act) {
   const a = acct(c.aid) || {};
@@ -278,10 +278,45 @@ const wsIcon = s => { const n = (s.name + ' ' + (s.billing || '')).toLowerCase()
 function agoText(v) { if (!v) return ''; const d = new Date(v), mins = Math.round((Date.now() - d) / 60000); if (mins < 1) return 'Just now'; if (mins < 60) return mins + 'm ago'; const h = Math.round(mins / 60); if (h < 24 && new Date().toDateString() === d.toDateString()) return h + 'h ago'; const y = new Date(); y.setDate(y.getDate() - 1); if (y.toDateString() === d.toDateString()) return 'Yesterday'; return d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3); }
 const feedIcon = t => /payment|paid|invoice|deposit|fee/i.test(t) ? 'coins' : /upload|file|added .*link|google link/i.test(t) ? 'upload' : /complet|approv|received|done/i.test(t) ? 'tick' : /comment|replied|question/i.test(t) ? 'chat' : 'doc';
 /* the client's overview: what needs them, how the project is going, and the latest updates */
+/* the client's home when they have more than one project: everything waiting for them across all projects, so nothing is missed */
+const cProjects = () => S.clients.filter(z => hasAccess(z));
+function cWaiting(p) { const open = p.tasks.filter(t => canSee(p, t)); return { open, awaiting: open.filter(t => t.status === 'awaiting'), tosend: open.filter(t => ['cdraft', 'creview'].includes(t.status)), kt: komTodos(p) }; }
+const cWaitN = p => { const w = cWaiting(p); return w.awaiting.length + w.tosend.length + w.kt.length; };
+// the client's projects as a row of buttons at the top of every page, with what is waiting in each; Overview also offers All projects
+function projBar(c) {
+  const ps = S.clients; if (ps.length < 2) return '';
+  const all = S.ptab === 'overview' && cProjects().length > 1 && S.pall !== false;
+  const chip = (on, a, d, label, extra) => '<button class="pbchip' + (on ? ' on' : '') + '" data-a="' + a + '"' + Object.keys(d).map(k => ' data-' + k + '="' + esc(d[k]) + '"').join('') + ' aria-pressed="' + on + '">' + label + (extra || '') + '</button>';
+  return '<nav class="projbar" aria-label="Your projects"><span class="pblab">' + I('layers', 'sm') + 'Projects</span><div class="pbrow">' +
+    (S.ptab === 'overview' && cProjects().length > 1 ? chip(all, 'pb-all', {}, 'All projects', (n => n ? '<span class="pbn">' + n + '</span>' : '')(cProjects().reduce((a, p) => a + cWaitN(p), 0))) : '') +
+    ps.map(p => { const n = hasAccess(p) ? cWaitN(p) : 0, newp = !hasAccess(p) && ['sent', 'changes'].includes(p.quote.status); return chip(!all && p.id === c.id, 'pb-go', { cid: p.id }, esc(pname(p)), n ? '<span class="pbn">' + n + '</span>' : newp ? '<span class="pbnew">New proposal</span>' : ''); }).join('') + '</div></nav>';
+}
+function clientHome() {
+  const ps = cProjects(), sec = t => '<div class="csec"><h2>' + t + '</h2><span></span></div>', tag = p => '<span class="ptag">' + esc(pname(p)) + '</span>';
+  const svcOf = (p, id) => ql(p, id) || (id === 'prep' ? { name: 'Preparation', billing: 'prep' } : id === 'general' ? { name: 'Other tasks', billing: 'general' } : { name: 'Tasks' });
+  const row = (ic, title, sub, p, b, gold) => '<div class="carow"><span class="oico' + (gold ? ' gold' : '') + '">' + I(ic) + '</span><span class="cat"><b>' + esc(title) + '</b><span>' + tag(p) + '</span><span class="small ' + (gold ? 'goldtxt' : 'muted') + '">' + esc(sub.replace(/^ · /, '')) + '</span></span>' + b + '</div>';
+  const dueOf = t => { const cs = L.staged(t) && L.curStage(t); return (cs && cs.due) || t.due || ''; }, soon = isoPlus(TODAY, 3);
+  const dueTxt = d => !d ? 'No due date yet' : d < TODAY ? 'Overdue · was due ' + dshort(d) : d === TODAY ? 'Due today' : 'Due ' + dlong(d).replace(/, \d{4}$/, '');
+  let waiting = [], due = [], later = 0;
+  ps.forEach(p => { const w = cWaiting(p);
+    w.kt.forEach(x => waiting.push(row(x.ic, x.title, ' · ' + x.sub, p, btn(x.b, 'p-go', { cid: p.id, t: x.t }))));
+    w.awaiting.forEach(t => waiting.push(row(wsIcon(svcOf(p, t.svc)), t.title, ' · ' + short(svcOf(p, t.svc)) + ' · ready for your approval', p, btn('Review', 'task', { id: t.id, cid: p.id }))));
+    w.tosend.forEach(t => { const d = dueOf(t); if (d && d <= soon) due.push({ d, h: row(wsIcon(svcOf(p, t.svc)), t.title, ' · ' + short(svcOf(p, t.svc)) + ' · ' + dueTxt(d), p, btn('Open', 'task', { id: t.id, cid: p.id }, 'ghost'), d < TODAY) }); else later++; }); });
+  due.sort((a, b) => a.d.localeCompare(b.d));
+  const cards = ps.map(p => { const w = cWaiting(p), done = w.open.filter(t => t.status === 'done').length, pct = w.open.length ? Math.round(done / w.open.length * 100) : 0, n = w.awaiting.length + w.tosend.length + w.kt.length;
+    return '<button class="pcard" data-a="p-go" data-cid="' + p.id + '" data-t="' + (komOn(p) ? 'koms' : 'workspaces') + '"><span class="row between" style="width:100%"><b>' + esc(pname(p)) + '</b>' + (n ? '<span class="badge static">' + n + '</span>' : '<span class="small ok">' + I('tick', 'sm') + ' All clear</span>') + '</span><span class="obar"><i style="width:' + pct + '%"></i></span><span class="small muted">' + (w.open.length ? done + ' of ' + w.open.length + ' tasks completed' : komOn(p) ? 'KOM campaign' : 'Getting started') + (w.awaiting.length + w.kt.length ? ' · ' + (w.awaiting.length + w.kt.length) + ' to approve or confirm' : '') + (w.tosend.length ? ' · ' + w.tosend.length + ' task' + (w.tosend.length === 1 ? '' : 's') + ' for you' : '') + '</span></button>'; }).join('');
+  const when = v => { const d = new Date(v), t = d.toLocaleTimeString('en-SG', { hour: 'numeric', minute: '2-digit' }), y = new Date(); y.setDate(y.getDate() - 1); return (d.toDateString() === new Date().toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3)) + ', ' + t; };
+  const ids = ps.map(p => p.id), feed = S.feed.filter(e => ids.includes(e.cid) && !e.internal && !e.priv && !e.rem).slice(0, 8);
+  return '<div><h1>Welcome, ' + esc((D.me && D.me.name) || ps[0].contact || ps[0].company) + '</h1><p class="muted" style="margin:6px 0 0">Everything across your ' + ps.length + ' projects with us.</p></div>' +
+    '<div class="covgrid"><div class="stack" style="gap:18px">' + sec('Your projects') + '<div class="pcards">' + cards + '</div>' + sec('Waiting for you') + '<div class="card cabox">' + (waiting.join('') || '<p class="muted" style="margin:0;padding:8px 4px">Nothing needs you right now. We will let you know when something is ready.</p>') + '</div>' +
+    sec('Tasks due soon') + '<div class="card cabox">' + (due.map(z => z.h).join('') || '<p class="muted" style="margin:0;padding:8px 4px">Nothing due in the next 3 days.</p>') + (later ? '<button class="cdrow" data-a="ptab" data-t="tasks" style="grid-template-columns:1fr 16px"><span class="small">' + later + ' more task' + (later === 1 ? '' : 's') + ' for you later on · see them under Tasks</span>' + I('chev', 'sm') + '</button>' : '') + '</div>' +
+    '</div>' +
+    '<div class="stack cside" style="gap:18px">' + sec('Recent updates') + '<div class="ctl">' + (feed.map(e => '<div class="ctli"><span class="dot"></span><span>' + esc(e.text) + '<span class="small muted" style="display:block">' + esc(pname(ps.find(p => p.id === e.cid))) + ' · ' + when(e.at) + '</span></span></div>').join('') || '<p class="muted" style="margin:0">Updates on your projects will show here.</p>') + '</div></div></div>';
+}
 function clientOverview(c, open, awaiting, tosend) {
   const svcOf = id => ql(c, id) || (id === 'prep' ? { name: 'Preparation', billing: 'prep' } : id === 'general' ? { name: 'Other tasks', billing: 'general' } : { name: 'Tasks' });
   const item = (ic, title, sub, b) => '<div class="carow"><span class="oico">' + I(ic) + '</span><span class="cat"><b>' + esc(title) + '</b><span class="small muted">' + esc(sub) + '</span></span>' + b + '</div>';
-  const items = awaiting.map(t => item(wsIcon(svcOf(t.svc)), t.title, short(svcOf(t.svc)) + ' · ready for your approval', btn('Review', 'task', { id: t.id, cid: c.id })));
+  const items = [komTodoRows(c, komTodos(c))].filter(Boolean).concat(awaiting.map(t => item(wsIcon(svcOf(t.svc)), t.title, short(svcOf(t.svc)) + ' · ready for your approval', btn('Review', 'task', { id: t.id, cid: c.id }))));
   // tasks due soon: the client's own tasks (to send or check), overdue or due in the next two weeks
   const dueOf = t => { const cs = L.staged(t) && L.curStage(t); return (cs && cs.due) || t.due || ''; }, soon = new Date(Date.now() + 3 * 864e5 + 8 * 3600e3).toISOString().slice(0, 10);
   const dated = tosend.filter(t => dueOf(t) && dueOf(t) <= soon).sort((a, b) => dueOf(a).localeCompare(dueOf(b))), dueList = dated, rest = tosend.length - dueList.length;
@@ -293,8 +328,8 @@ function clientOverview(c, open, awaiting, tosend) {
   const when = v => { const d = new Date(v), t = d.toLocaleTimeString('en-SG', { hour: 'numeric', minute: '2-digit' }), y = new Date(); y.setDate(y.getDate() - 1); return (d.toDateString() === new Date().toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3)) + ', ' + t; };
   const feed = S.feed.filter(e => e.cid === c.id && !e.internal && !e.priv && !e.rem).slice(0, 5);
   const sec = t => '<div class="csec"><h2>' + t + '</h2><span></span></div>';
-  return '<div><h1>Welcome, ' + esc(c.contact || c.company) + '</h1><p class="muted" style="margin:6px 0 0">Here is your project at a glance.</p></div>' +
-    '<div class="covgrid"><div class="stack" style="gap:18px">' + sec('Ready for approval') + '<div class="card cabox">' + (items.join('') || '<p class="muted" style="margin:0;padding:8px 4px">Nothing to approve right now. We will let you know when something is ready.</p>') + '</div>' +
+  return '<div><h1>Welcome, ' + esc((D.me && D.me.name) || c.contact || c.company) + '</h1><p class="muted" style="margin:6px 0 0">Here is your project at a glance.</p></div>' +
+    '<div class="covgrid"><div class="stack" style="gap:18px">' + sec(komTodos(c).length ? 'Waiting for you' : 'Ready for approval') + '<div class="card cabox">' + (items.join('') || '<p class="muted" style="margin:0;padding:8px 4px">Nothing to approve right now. We will let you know when something is ready.</p>') + '</div>' +
     sec('Tasks due soon') + '<div class="card cabox">' + (dueItems.join('') || '<p class="muted" style="margin:0;padding:8px 4px">Nothing due in the next 3 days.</p>') + (rest > 0 ? '<button class="cdrow" data-a="ptab" data-t="tasks" style="grid-template-columns:1fr 16px"><span class="small">' + rest + (dueList.length ? ' more ' : ' ') + (rest === 1 ? 'task' : 'tasks') + ' for you later on · see all</span>' + I('chev', 'sm') + '</button>' : '') + '</div>' +
     sec('Project progress') + '<div class="stack" style="gap:10px"><div class="row between"><span><b>' + done + ' of ' + open.length + '</b> tasks completed</span><span>' + pct + '%</span></div><div class="obar"><i style="width:' + pct + '%"></i></div></div><div class="card cabox" style="padding:4px 18px">' + (ws || '<p class="muted" style="margin:8px 0">Your deliverables will show here once work begins.</p>') + '</div></div>' +
     '<div class="stack cside" style="gap:18px">' + sec('Recent updates') + '<div class="ctl">' + (feed.map(e => '<div class="ctli"><span class="dot"></span><span>' + esc(e.text) + '<span class="small muted" style="display:block">' + when(e.at) + '</span></span></div>').join('') || '<p class="muted" style="margin:0">Updates on your project will show here.</p>') + '</div>' +
@@ -461,7 +496,7 @@ function feedAv(e, st) {
   const m = (String(e.by || '').startsWith('m:') && member(e.by.slice(2))) || (S.team || []).find(z => z.name === e.who);
   return m && m.pic ? '<span class="av pic"' + st + ' title="' + esc(m.name) + '">' + picImg(m.pic, m.name) + '</span>' : '<span class="av"' + st + '>' + esc(initials(e.who)) + '</span>';
 }
-const feedWho = e => e.client ? ((cAll().find(x => x.id === e.cid) || {}).contact || 'Client') : e.who;
+const feedWho = e => e.client ? (e.who && e.who !== 'Client' ? e.who : (cAll().find(x => x.id === e.cid) || {}).contact || 'Client') : e.who;
 // admins: tasks deleted in the last 30 days, each with a Recover button
 function trashHtml(c) {
   if (!isAdmin()) return '';
@@ -479,9 +514,10 @@ function feedHtml(list) {
   return '<div class="stack" style="gap:0">' + list.map(e => '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start;flex-wrap:nowrap">' + feedAv(e) + '<div style="flex:1"><div style="' + (unreadFor(e, v) ? 'font-weight:600' : '') + '"><b>' + esc(feedWho(e)) + '</b> ' + esc(e.text) + '</div><span class="small muted">' + fmtAt(e.at) + (e.priv ? (isAdmin() ? ' · only ' + esc((member(e.priv) || {}).name || '') + ' and admins' : ' · only you') : e.internal ? ' · team only' : '') + '</span></div></div>').join('') + '</div>';
 }
 function clientPage(c) {
-  let tabs = [['overview', 'Overview'], ['work', 'Deliverables'], ['cal', 'Calendar'], ['files', 'Files'], ['activity', 'Activity'], ['quote', 'Quotation'], ['invoices', 'Invoices']];
+  let tabs = [['overview', 'Overview'], ['work', 'Deliverables'], ...(komOn(c) ? [['koms', 'KOMs']] : []), ['cal', 'Calendar'], ['files', 'Files'], ['activity', 'Activity'], ['quote', 'Quotation'], ['invoices', 'Invoices']];
+  if (S.ctab === 'koms' && !komOn(c)) S.ctab = 'overview';
   if (!isAdmin()) { tabs = tabs.filter(t => !['quote', 'invoices'].includes(t[0])); if (['quote', 'invoices'].includes(S.ctab)) S.ctab = 'overview'; }
-  const body = { overview: overviewTab, work: wsCards, cal: c => calendarHtml('project', c), files: filesTab, activity: c => trashHtml(c) + '<div class="card">' + feedHtml(S.feed.filter(e => e.cid === c.id && canRead(e, viewer()))) + '</div>', quote: quoteTab, invoices: c => invoicesTab(c, false) }[S.ctab](c);
+  const body = { overview: overviewTab, work: wsCards, koms: komTab, cal: c => calendarHtml('project', c), files: filesTab, activity: c => trashHtml(c) + '<div class="card">' + feedHtml(S.feed.filter(e => e.cid === c.id && canRead(e, viewer()))) + '</div>', quote: quoteTab, invoices: c => invoicesTab(c, false) }[S.ctab](c);
   return '<div class="row between"><div class="crumbs"><button data-a="nav" data-v="clients">Clients</button>' + I('chev', 'sm') + '<b>' + esc(c.company) + '</b></div></div>' + clientHeader(c, tabs, S.ctab, 'ctab') + body;
 }
 
@@ -585,6 +621,24 @@ function simpleTasks(rows, showWho) {
   const urgent = buckets[0][2].length + buckets[1][2].length + buckets[2][2].length;
   return (sum ? '<p class="mtsum">' + (urgent ? '' : 'Nothing due in the next 7 days. ') + sum + (buckets[3][2].length ? ' · <b>' + buckets[3][2].length + '</b> later' : '') + '</p>' : '') + (body || '<div class="card" style="padding:28px;text-align:center"><b>All clear.</b><br><span class="muted small">Nothing is waiting on you right now.</span></div>');
 }
+// KOM visits that need this person (as onsite manager, or attending): the next step on each
+function myVisits() {
+  const out = [];
+  S.clients.forEach(c => { if (!komOn(c)) return; const k = komCfg(c);
+    (c.events || []).forEach(e => { if (!e.kid || !['asking', 'counter', 'confirmed', 'done'].includes(e.status)) return;
+      const mine = (e.manager || k.manager) === S.me || e.attendee === S.me; if (!mine) return;
+      const d = daysTo(e.date), s = e.sent || {}, r = komEng(c, e.kid, e.svc).reel; let step = '', urgent = false;
+      if (e.status === 'asking') step = s.ask ? 'Waiting for her times. Enter them when she replies' : 'Check her availability';
+      else if (e.status === 'counter') { step = 'The client suggested another time. Check it with her'; urgent = true; }
+      else if (e.status === 'confirmed') { if (d < 0) { step = 'Write the session report'; urgent = true; } else if (d === 0) { step = 'Visit today: reel deadline reminder, then the session report'; urgent = true; } else if (!s.conf) step = 'Send her the confirmation'; else if (d === 1 && !s.d1) { step = 'Send the reminder for tomorrow'; urgent = true; } else if (d <= 3 && !s.d3) step = 'Send the 3-day reminder'; else if (d <= 7) step = 'Visit coming up'; }
+      else if (e.status === 'done') { const last = kd5(c, e.kid).filter(z => z.svc === e.svc && z.status === 'done' && z.date).sort((a, b) => b.date.localeCompare(a.date))[0]; if (last === e && d !== null && d <= -2 && d >= -14 && !s.d2 && !['review', 'approved', 'posted'].includes(r.status)) step = 'Check her reel status'; }
+      if (step) out.push({ c, e, step, urgent, d }); }); });
+  return out.sort((a, b) => (b.urgent - a.urgent) || ((a.e.date || '9') < (b.e.date || '9') ? -1 : 1));
+}
+function myVisitsCard() {
+  const list = myVisits(); if (!list.length) return '';
+  return '<div class="card cabox stack" style="gap:0"><div class="row between"><h2 style="margin:0">Your KOM visits</h2><span class="small muted">' + list.length + ' to do</span></div>' + list.map(({ c, e, step, urgent }) => '<div class="carow"><span class="oico' + (urgent ? ' gold' : '') + '">' + I('camera') + '</span><span class="cat"><b>' + esc(e.kom) + '</b><span class="small muted">' + esc(c.company + ' · ' + (kBrands(c).length > 1 ? brandOf(c, e.svc) + ' · ' : '') + vwhen(e) + (e.outlet ? ' · ' + e.outlet : '')) + '</span><span class="small ' + (urgent ? 'goldtxt' : '') + '">' + esc(step) + '</span></span>' + btn('Open', 'kv-goto', { cid: c.id, kid: e.kid }) + '</div>').join('') + '</div>';
+}
 function myTasksPage() {
   // admins and team members can widen this to everyone's tasks on their projects; vendors only ever see their own
   const scope = vendorMe() ? 'me' : S.mtWho ? 'all' : S.mtScope, q = S.mtq.toLowerCase(), who = vendorMe() ? '' : S.mtWho || '';
@@ -596,7 +650,7 @@ function myTasksPage() {
   return '<div class="row between"><div><h1>My tasks</h1><p class="muted" style="margin:4px 0 0">' + (scope === 'all' ? (isAdmin() ? 'Every task across clients.' : 'Every task on the projects you work on.') : 'Your assignments across clients. Track progress and deliver work.') + '</p></div>' + '<div class="row">' + '<div class="seg" title="How tasks are shown"><button data-a="mt-mode" data-m="simple" aria-pressed="' + ((S.mtMode || 'simple') === 'simple') + '">Simple</button><button data-a="mt-mode" data-m="full" aria-pressed="' + (S.mtMode === 'full') + '">Full list</button></div>' + (!vendorMe() ? '<div class="seg"><button data-a="mt-scope" data-s="me" aria-pressed="' + (scope === 'me') + '">Assigned to me</button><button data-a="mt-scope" data-s="all" aria-pressed="' + (scope === 'all') + '">Everyone</button></div>' : '') + (S.clients.length ? btn(I('plus', 'sm') + 'Add task', 'task-new') : '') + '</div></div>' +
     '<div class="row" style="flex-wrap:nowrap"><div class="search" style="max-width:none">' + I('search') + '<input id="mt-q" type="search" data-mtq="1" placeholder="Search tasks, clients or deliverables…" value="' + esc(S.mtq) + '" aria-label="Search tasks"></div><button class="btn quiet" data-a="mt-filters" aria-expanded="' + S.mtFilters + '">' + I('filter', 'sm') + 'Filters' + ((S.mtClient ? 1 : 0) + (who ? 1 : 0) ? ' (' + ((S.mtClient ? 1 : 0) + (who ? 1 : 0)) + ')' : '') + '</button></div>' +
     (S.mtFilters ? '<div class="card row"><div class="field" style="min-width:240px"><label for="mt-client">Client</label><select id="mt-client" data-mtclient="1"><option value="">All clients</option>' + S.clients.map(c => '<option value="' + c.id + '"' + (S.mtClient === c.id ? ' selected' : '') + '>' + esc(cname(c)) + '</option>').join('') + '</select></div>' + (!vendorMe() ? '<div class="field" style="min-width:220px"><label for="mt-who">Assignee</label><select id="mt-who" data-mtwho="1"><option value="">Anyone</option>' + S.team.filter(m => isAdmin() || m.id === S.me || who === m.id || S.clients.some(c => c.tasks.some(t => t.assignee === m.id || (t.stages || []).some(z => z.assignee === m.id)))).sort((x, y) => x.name.localeCompare(y.name)).map(m => '<option value="' + m.id + '"' + (who === m.id ? ' selected' : '') + '>' + esc(m.name) + (m.id === S.me ? ' (you)' : '') + '</option>').join('') + '<option value="@client"' + (who === '@client' ? ' selected' : '') + '>Client</option><option value="@none"' + (who === '@none' ? ' selected' : '') + '>Unassigned</option></select></div>' : '') + (S.mtClient || S.mtg || who ? '<button class="link" data-a="mt-clear" style="align-self:end;margin-bottom:10px">Clear filters</button>' : '') + '</div>' : '') +
-    ((S.mtMode || 'simple') === 'simple' && !S.mtg ? simpleTasks(rows, scope === 'all') : chipsHtml(all, S.mtg, 'mt-group') + taskTable(shown, scope === 'all' ? 'both' : 'client'));
+    myVisitsCard() + ((S.mtMode || 'simple') === 'simple' && !S.mtg ? simpleTasks(rows, scope === 'all') : chipsHtml(all, S.mtg, 'mt-group') + taskTable(shown, scope === 'all' ? 'both' : 'client'));
 }
 function filesPage() {
   return '<div class="row between"><div><h1>Files</h1><p class="muted" style="margin:4px 0 0">Each client\'s files, grouped by folder. Click a client or a folder to show or hide its files.</p></div></div>' + S.clients.map(c => { const open = S.wsOpen.includes('f:' + c.id);
@@ -814,7 +868,7 @@ const hm = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); re
 function calEvents(cs, every) {
   const cl = S.role === 'client', L0 = every ? { appt: true, live: true, pub: true, due: true } : calLayers(), out = [];
   cs.forEach(c => {
-    if (L0.appt) (c.events || []).forEach(e => out.push({ layer: 'appt', date: e.date, time: e.time || '', title: e.kom, label: e.outlet, c, ev: e, ghost: e.status === 'proposed' || e.status === 'counter' }));
+    if (L0.appt) (c.events || []).filter(e => e.date && !['cancelled', 'asking'].includes(e.status)).forEach(e => out.push({ layer: 'appt', date: e.date, time: e.time || '', title: e.kom, label: e.outlet, c, ev: e, ghost: e.status === 'proposed' || e.status === 'counter' }));
     if (L0.live) c.tasks.forEach(t => { if (t.live && t.live.date) out.push({ layer: 'live', date: t.live.date, time: t.live.from || '', title: t.title, label: t.live.venue || '', c, t }); });
     c.tasks.forEach(t => { if (cl && !canSee(c, t)) return;
       if (L0.pub && t.post && t.post.date) out.push({ layer: 'pub', date: t.post.date, time: '', title: t.title, label: t.post.platform, c, t, pub: !!t.post.pub, owed: !t.post.pub && t.post.date <= TODAY });
@@ -865,7 +919,8 @@ function calendarHtml(scope, c0) {
   const waiting = !vis ? [] : cs.flatMap(c => (c.events || []).filter(e => e.status === 'proposed' && e.date >= TODAY).map(e => ({ c, e }))), counters = !vis ? [] : cs.flatMap(c => (c.events || []).filter(e => e.status === 'counter').map(e => ({ c, e })));
   const groups = [...new Map(waiting.map(w => [w.e.gid || w.e.id, waiting.filter(z => (z.e.gid || z.e.id) === (w.e.gid || w.e.id))])).values()];
   const queue = groups.length ? '<div class="card stack calq"><div class="row between"><h3 style="margin:0">' + (cl ? 'Please confirm a time' : 'Waiting for the client to confirm') + '</h3><span class="small muted">' + groups.length + ' visit' + (groups.length === 1 ? '' : 's') + '</span></div>' + groups.map(g => { const e = g[0].e;
-    return '<div class="calqg"><div><b>' + esc(e.kom) + '</b>' + (e.outlet ? ' <span class="muted">· ' + esc(e.outlet) + '</span>' : '') + (multi ? ' <span class="small muted">· ' + esc(multi === 'proj' ? pname(g[0].c) : g[0].c.company) + '</span>' : '') + '</div><div class="row" style="gap:8px">' + g.map(({ c, e: z }) => cl ? '<button class="calslot" data-a="ev-confirm" data-id="' + z.id + '" data-cid="' + c.id + '">' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') + '<span>Confirm</span></button>' : '<button class="calslot st" data-a="ev-open" data-id="' + z.id + '" data-cid="' + c.id + '">' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') + '</button>').join('') + (cl ? '<button class="link small" data-a="ev-counter-open" data-id="' + g[0].e.id + '" data-cid="' + g[0].c.id + '">None of these work? Suggest another time</button>' : '') + '</div></div>'; }).join('') + '</div>' : '';
+    const same = g.every(z => (z.e.outlet || '') === (e.outlet || ''));
+    return '<div class="calqg"><div><b>' + esc(e.kom) + '</b>' + (e.outlet && same ? ' <span class="muted">· ' + esc(e.outlet) + '</span>' : '') + (komOn(g[0].c) && kBrands(g[0].c).length > 1 ? ' <span class="small muted">· ' + esc(brandOf(g[0].c, e.svc)) + '</span>' : multi ? ' <span class="small muted">· ' + esc(multi === 'proj' ? pname(g[0].c) : g[0].c.company) + '</span>' : '') + '</div><div class="row" style="gap:8px">' + g.map(({ c, e: z }) => cl ? '<button class="calslot" data-a="ev-confirm" data-id="' + z.id + '" data-cid="' + c.id + '">' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') + (!same && z.outlet ? ' · ' + esc(z.outlet) : '') + '<span>Confirm</span></button>' : '<button class="calslot st" data-a="ev-open" data-id="' + z.id + '" data-cid="' + c.id + '">' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') + (!same && z.outlet ? ' · ' + esc(z.outlet) : '') + '</button>').join('') + (cl ? '<button class="link small" data-a="ev-counter-open" data-id="' + g[0].e.id + '" data-cid="' + g[0].c.id + '">None of these work? Suggest another time</button>' : '') + '</div></div>'; }).join('') + '</div>' : '';
   const queue2 = counters.length ? '<div class="card stack calq"><div class="row between"><h3 style="margin:0">' + (cl ? 'Waiting for Gioia to confirm your time' : 'The client suggested another time') + '</h3><span class="small muted">' + counters.length + ' visit' + (counters.length === 1 ? '' : 's') + '</span></div>' + counters.map(({ c, e }) => '<div class="calqg"><div><b>' + esc(e.kom) + '</b>' + (e.outlet ? ' <span class="muted">· ' + esc(e.outlet) + '</span>' : '') + (multi ? ' <span class="small muted">· ' + esc(multi === 'proj' ? pname(c) : c.company) + '</span>' : '') + (e.cnote ? '<br><span class="small muted">"' + esc(e.cnote) + '"</span>' : '') + '</div><div class="row" style="gap:8px"><span class="calslot st" style="cursor:default">' + dshort(e.date) + (e.time ? ', ' + hm(e.time) : '') + '</span>' + (cl ? '' : btn(I('tick', 'sm') + 'Confirm', 'ev-confirm', { id: e.id, cid: c.id }, 'sm') + btn('Offer other times', 'ev-open', { id: e.id, cid: c.id }, 'quiet sm')) + '</div></div>').join('') + '</div>' : '';
   let body;
   if (agenda) {
@@ -893,26 +948,27 @@ function evModal(M) {
       (e.status === 'proposed' ? '<span class="pill gold" style="align-self:flex-start">Proposed · please confirm</span>' : e.status === 'counter' ? '<span class="pill gold" style="align-self:flex-start">' + (cl ? 'Your suggested time · Gioia will confirm' : 'Suggested by the client') + '</span>' : '<span class="pill ok" style="align-self:flex-start">' + I('tick', 'sm') + 'Confirmed</span>') + x('cal', 'When', dlong(e.date) + (e.time ? ', ' + hm(e.time) : '')) + x('building', 'Outlet', esc(e.outlet)) + x('user', 'From Gioia', m ? esc(m.name) : '') + x('camera', 'Onsite manager', esc(e.manager ? (member(e.manager) || { name: e.manager }).name : '')) + x('doc', 'Project', esc(c.company + ' · ' + pname(c))) + (e.note ? '<p style="margin:10px 0 0;white-space:pre-wrap">' + esc(e.note) + '</p>' : '') + '</div>' +
       (e.status === 'proposed' ? '<div class="row" style="gap:8px">' + btn(I('tick', 'sm') + 'Confirm this time', 'ev-confirm', { id: e.id, cid: c.id }) + (cl ? btn('Suggest another time', 'ev-counter-open', { id: e.id, cid: c.id }, 'ghost') : '') + btn('Close', 'close-modal', {}, 'quiet') + '</div>' + (sibs.length ? '<p class="small muted" style="margin:0">Other times offered: ' + sibs.map(z => dshort(z.date) + (z.time ? ' ' + hm(z.time) : '')).join(', ') + '. Confirming this one removes the others.</p>' : '') : '') + '</div></div>';
   }
-  const cs = S.clients.filter(z => z.hasVisits && (z.quote.status === 'accepted' || z.id === M.cid)), slots = M.slots || (M.slots = e ? (e.gid ? c.events.filter(z => z.gid === e.gid) : [e]).slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(z => ({ date: z.date, time: z.time })) : [{ date: M.date || '', time: '' }]), prop = M.status ? M.status === 'proposed' : e ? e.status === 'proposed' || e.status === 'counter' : false;
+  const cs = S.clients.filter(z => z.hasVisits && (z.quote.status === 'accepted' || z.id === M.cid)), slots = M.slots || (M.slots = e ? (e.gid ? c.events.filter(z => z.gid === e.gid) : [e]).slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(z => ({ date: z.date, time: z.time, outlet: z.outlet || '' })) : [{ date: M.date || '', time: '' }]), prop = M.status ? M.status === 'proposed' : e ? e.status === 'proposed' || e.status === 'counter' : false, ask = M.status ? M.status === 'asking' : e ? e.status === 'asking' : false;
   const koms = S.team.filter(z => z.kind === 'kom');
   const v = k => esc(e ? e[k] || '' : '');
   return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:560px"><div class="row between"><h2>' + (e ? 'Edit visit' : 'Add a visit') + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
     (e || M.fixed ? '<p class="small muted" style="margin:0">' + esc(c.company + ' · ' + pname(c)) + '</p>' : '<div class="field"><label for="ev-cid">Client and project <span class="req">*</span></label><select id="ev-cid">' + cs.map(z => '<option value="' + z.id + '"' + (z.id === M.cid ? ' selected' : '') + '>' + esc(z.company + ' · ' + pname(z)) + '</option>').join('') + '</select></div>') +
     (e && e.status === 'counter' ? '<div class="banner" style="padding:10px 14px"><div><b>The client suggested ' + dlong(e.date) + (e.time ? ', ' + hm(e.time) : '') + '</b>' + (e.cnote ? '<br><span class="small">"' + esc(e.cnote) + '"</span>' : '') + '<br><span class="small muted">Confirm it, or change the times below and send them to the client again.</span></div></div>' : '') +
-    '<div class="meta">' + field('ev-kom', 'Who is visiting (KOM)', e ? e.kom : M.kom || '', 'text', true).replace('id="ev-kom"', 'id="ev-kom" list="ev-koms" autocomplete="off"') + field('ev-outlet', 'Outlet', e ? e.outlet : M.outlet || '') + '</div>' + (koms.length ? '<datalist id="ev-koms">' + koms.map(z => '<option value="' + esc(z.name) + '">').join('') + '</datalist>' : '') +
-    '<div class="meta"><div class="field"><label for="ev-att">From Gioia (attending)</label><select id="ev-att"><option value="">Nobody yet</option>' + teamOpts(e ? e.attendee : M.att || '') + '</select></div>' + (() => { const cur = M.manager !== undefined ? M.manager : e ? e.manager || '' : '', ppl = S.team.filter(z => z.admin || !isVen(z) || z.id === cur); return '<div class="field"><label for="ev-manager">Onsite manager (takes the footage)</label><select id="ev-manager"><option value="">Nobody yet</option>' + ppl.map(z => '<option value="' + z.id + '"' + (z.id === cur ? ' selected' : '') + '>' + esc(z.name) + '</option>').join('') + (cur && !member(cur) ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + '</option>' : '') + '</select></div>'; })() + '</div>' +
-    '<div class="field"><span class="lab">Status</span><div class="seg"><button data-a="ev-st" data-s="confirmed" aria-pressed="' + !prop + '">Booked</button><button data-a="ev-st" data-s="proposed" aria-pressed="' + prop + '">Proposed, client confirms</button></div></div>' +
-    '<div class="stack" style="gap:8px"><span class="lab small">' + (prop ? 'Times offered (the client confirms one)' : 'Date and time') + '</span>' + slots.map((z, i) => '<div class="row" style="gap:8px;flex-wrap:nowrap"><input type="date" id="ev-d' + i + '" value="' + esc(z.date) + '" aria-label="Date"><input type="time" id="ev-t' + i + '" value="' + esc(z.time) + '" aria-label="Time" style="width:130px">' + (slots.length > 1 ? '<button class="iconbtn" data-a="ev-slot-del" data-i="' + i + '" aria-label="Remove this time">' + I('x', 'sm') + '</button>' : '') + '</div>').join('') + (prop ? '<button class="link small row" style="gap:6px;align-self:flex-start" data-a="ev-slot-add">' + I('plus', 'sm') + 'Add another time</button>' : '') + '</div>' +
+    (komOn(c) ? (() => { const kid = M.kid !== undefined ? M.kid : e ? e.kid || '' : '', pk = komPicked(c), bs = kBrands(c), svc = M.svc !== undefined && M.svc ? M.svc : e ? e.svc || '' : (bs[0] || {}).id || '', kc = kRules(c, svc), film = M.film !== undefined ? M.film : e ? e.film !== false : true; return '<div class="meta"><div class="field"><label for="ev-kid">KOM <span class="req">*</span></label><select id="ev-kid"><option value="">Choose</option>' + pk.map(z => '<option value="' + z.kid + '"' + (z.kid === kid ? ' selected' : '') + '>' + esc((kdir(z.kid) || {}).name || '?') + '</option>').join('') + (kid && !pk.some(z => z.kid === kid) ? '<option value="' + kid + '" selected>' + esc((kdir(kid) || { name: e ? e.kom : '?' }).name) + '</option>' : '') + '</select></div>' + '</div><datalist id="ev-outs">' + kc.outlets.map(z => '<option value="' + esc(z) + '">').join('') + '</datalist>' + '<div class="meta">' + (bs.length > 1 ? '<div class="field"><label for="ev-svc">Brand</label><select id="ev-svc" data-evsvc="1">' + bs.map(b => '<option value="' + b.id + '"' + (b.id === svc ? ' selected' : '') + '>' + esc(brandOf(c, b.id)) + '</option>').join('') + '</select></div>' : '') + field('ev-treat', 'Treatment or service', M.treatment !== undefined ? M.treatment : e ? e.treatment || '' : '') + '</div><label class="opt"><input type="checkbox" id="ev-film"' + (film ? ' checked' : '') + '><span>Filming visit: the onsite manager attends <span class="small muted">(counts towards the onsite visits included)</span></span></label>'; })() :
+    '<div class="meta">' + field('ev-kom', 'Who is visiting (KOM)', e ? e.kom : M.kom || '', 'text', true).replace('id="ev-kom"', 'id="ev-kom" list="ev-koms" autocomplete="off"') + field('ev-outlet', 'Outlet', e ? e.outlet : M.outlet || '') + '</div>' + (koms.length ? '<datalist id="ev-koms">' + koms.map(z => '<option value="' + esc(z.name) + '">').join('') + '</datalist>' : '')) +
+    '<div class="meta"><div class="field"><label for="ev-att">From Gioia (attending)</label><select id="ev-att"><option value="">Nobody yet</option>' + teamOpts(e ? e.attendee : M.att || '') + '</select></div>' + (() => { const cur = M.manager !== undefined ? M.manager : e ? e.manager || '' : komOn(c) ? komCfg(c).manager || '' : '', ppl = S.team.filter(z => z.admin || !isVen(z) || z.id === cur); return '<div class="field"><label for="ev-manager">Onsite manager (takes the footage)</label><select id="ev-manager"><option value="">Nobody yet</option>' + ppl.map(z => '<option value="' + z.id + '"' + (z.id === cur ? ' selected' : '') + '>' + esc(z.name) + '</option>').join('') + (cur && !member(cur) ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + '</option>' : '') + '</select></div>'; })() + '</div>' +
+    '<div class="field"><span class="lab">Status</span><div class="seg">' + (komOn(c) ? '<button data-a="ev-st" data-s="asking" aria-pressed="' + (ask) + '">Ask the KOM first</button>' : '') + '<button data-a="ev-st" data-s="proposed" aria-pressed="' + (prop && !ask) + '">' + (komOn(c) ? 'Her times, client picks' : 'Proposed, client confirms') + '</button><button data-a="ev-st" data-s="confirmed" aria-pressed="' + (!prop && !ask) + '">Booked</button></div></div>' +
+    (ask ? (komOn(c) ? '<div class="field" style="max-width:240px"><label for="ev-month">Visit in which month</label><input type="month" id="ev-month" value="' + esc(M.month !== undefined ? M.month : e && e.month ? e.month : TODAY.slice(0, 7)) + '"></div>' : '') + '<p class="small muted" style="margin:0">Saves the visit without a date, so you can check her availability on WhatsApp: 3 dates and times in that month. Enter them when she replies.</p>' : '<div class="stack" style="gap:8px"><span class="lab small">' + (prop ? 'Times offered (the client confirms one)' + (komOn(c) ? '. Each can be at a different outlet' : '') : komOn(c) ? 'Date, time and outlet' : 'Date and time') + '</span>' + slots.map((z, i) => '<div class="row" style="gap:8px;flex-wrap:' + (komOn(c) ? 'wrap' : 'nowrap') + '"><input type="date" id="ev-d' + i + '" value="' + esc(z.date) + '" aria-label="Date" style="width:auto"><input type="time" id="ev-t' + i + '" value="' + esc(z.time) + '" aria-label="Time" style="width:130px">' + (komOn(c) ? (() => { const ol = kRules(c, M.svc || (e && e.svc) || (kBrands(c)[0] || {}).id).outlets; return '<input id="ev-o' + i + '" list="ev-outs" autocomplete="off" placeholder="Outlet" aria-label="Outlet" value="' + esc(z.outlet !== undefined ? z.outlet : (e && e.outlet) || (ol.length === 1 ? ol[0] : '')) + '" style="flex:1;min-width:160px">'; })() : '') + (slots.length > 1 ? '<button class="iconbtn" data-a="ev-slot-del" data-i="' + i + '" aria-label="Remove this time">' + I('x', 'sm') + '</button>' : '') + '</div>').join('') + (prop ? '<button class="link small row" style="gap:6px;align-self:flex-start" data-a="ev-slot-add">' + I('plus', 'sm') + 'Add another time</button>' : '') + (komOn(c) ? '<div class="row" style="gap:8px"><label class="small" for="ev-end">Ends at</label><input type="time" id="ev-end" value="' + esc(M.end !== undefined ? M.end : e ? e.end || '' : '') + '" style="width:130px"></div>' : '') + '</div>') +
     field('ev-note', 'Note (the client sees this)', e ? e.note : M.note || '', 'area') +
-    '<div class="row">' + btn(e && !(e.status === 'counter' && prop) ? 'Save' : prop ? 'Send to the client' : 'Add to calendar', 'ev-save') + (e && e.status === 'proposed' ? btn(e.gid ? 'Confirm ' + dshort(e.date) + (e.time ? ', ' + hm(e.time) : '') + ' for the client' : 'Confirm for the client', 'ev-confirm', { id: e.id, cid: c.id }, 'quiet') : e && e.status === 'counter' ? btn(I('tick', 'sm') + 'Confirm their time', 'ev-confirm', { id: e.id, cid: c.id }, 'quiet') : '') + (e ? btn('Delete', 'ev-del', { id: e.id, cid: c.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
+    '<div class="row">' + btn(ask ? 'Save' : e && !(e.status === 'counter' && prop) && e.status !== 'asking' ? 'Save' : prop ? 'Send to the client' : 'Add to calendar', 'ev-save') + (e && e.status === 'proposed' ? btn(e.gid ? 'Confirm ' + dshort(e.date) + (e.time ? ', ' + hm(e.time) : '') + ' for the client' : 'Confirm for the client', 'ev-confirm', { id: e.id, cid: c.id }, 'quiet') : e && e.status === 'counter' ? btn(I('tick', 'sm') + 'Confirm their time', 'ev-confirm', { id: e.id, cid: c.id }, 'quiet') : '') + (e ? btn('Delete', 'ev-del', { id: e.id, cid: c.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
 }
 function tierSync() { (S.tierDraft || []).forEach((z, i) => { const g = k => document.getElementById(k + i); if (g('ti-n')) { z.name = g('ti-n').value; z.rate = +g('ti-r').value || 0; z.pct = +g('ti-p').value || 0; } }); }
 function qiSync() { const M = S.modal, v = id => { const el = document.getElementById(id); return el ? el.value : null; };
   if (v('qi-cid') !== null) M.cid = v('qi-cid'); ['company', 'contact', 'email', 'address'].forEach(k => { if (v('qi-' + k) !== null) M.to[k] = v('qi-' + k); });
   M.lines.forEach((l, i) => { if (v('qi-ln' + i) !== null) { l.name = v('qi-ln' + i); l.amount = v('qi-la' + i); } }); (M.fees || []).forEach((f, i) => { if (v('qi-fm' + i) !== null) { f.member = v('qi-fm' + i); f.note = v('qi-fn' + i); f.amount = v('qi-fa' + i); } }); if (v('qi-frule') !== null) M.frule = v('qi-frule'); ['gst', 'date', 'due', 'note', 'acc'].forEach(k => { if (v('qi-' + k) !== null) M[k] = v('qi-' + k); }); return M; }
 function evSync() { const M = S.modal, v = id => { const el = document.getElementById(id); return el ? el.value : null; };
-  if (v('ev-cid') !== null) M.cid = v('ev-cid'); ['kom', 'outlet', 'note', 'manager'].forEach(k => { if (v('ev-' + k) !== null) M[k] = v('ev-' + k); }); if (v('ev-att') !== null) M.att = v('ev-att');
-  (M.slots || []).forEach((z, i) => { if (v('ev-d' + i) !== null) z.date = v('ev-d' + i); if (v('ev-t' + i) !== null) z.time = v('ev-t' + i); }); return M; }
+  if (v('ev-cid') !== null) M.cid = v('ev-cid'); ['kom', 'outlet', 'note', 'manager', 'kid', 'end', 'svc', 'month'].forEach(k => { if (v('ev-' + k) !== null) M[k] = v('ev-' + k); }); if (v('ev-treat') !== null) M.treatment = v('ev-treat'); { const f = document.getElementById('ev-film'); if (f) M.film = f.checked; } if (v('ev-att') !== null) M.att = v('ev-att');
+  (M.slots || []).forEach((z, i) => { if (v('ev-d' + i) !== null) z.date = v('ev-d' + i); if (v('ev-t' + i) !== null) z.time = v('ev-t' + i); if (v('ev-o' + i) !== null) z.outlet = v('ev-o' + i); }); return M; }
 // the task's go-live date and platform: it puts the task on the Publishing layer of the calendar
 function pubLine(t, E) {
   const p = t.post || {}; if (!p.date) return '';
@@ -1168,7 +1224,8 @@ const MANUAL = {
 | Undoing a step | Anyone can undo a step they marked done by mistake, but **must give a reason**. It is recorded and sent to the others involved. |
 | Client approval | The team can't skip it: a task can't be moved past a client step, or marked approved or completed, until the client acts. Admins can still use Done for client when the client approved outside the portal. |
 | Months | Nothing is locked by payment. Once the client accepts the proposal, every month of the contract and every added service is open to the client and the team, paid or not. Months after the committed term open when both sides confirm them. |
-| Visits | Only projects with a service ticked **Includes visits** (Service catalogue) get Appointments on their calendar. |
+| Visits | Only projects with a service ticked **Includes visits** (Service catalogue) get Appointments on their calendar and a KOMs tab. |
+| KOMs | The client chooses up to the number of KOMs in the package. Each reel gets the rounds of changes set in Campaign rules (2 by default). Children, addresses and notes in the KOM directory are admin-only. |
 | Calendar for clients | Clients see posting dates and tasks for every month of the contract. |
 | Starting work | After the first invoice or deposit is paid, click Start preparation. |
 | Team-only comments | Tick Team only and the client never sees the comment, in the app or by email. |
@@ -1210,6 +1267,27 @@ Add team members on the Team page with their Google email; they get a welcome em
 - **Undo:** beside the last completed step, reason required. Others are told; the person who undid it is not.
 - **Postpone task** (left) moves a monthly task to a later month. **Send reminder** (right) nudges whoever it is waiting on.
 - **Reassigning:** the old and new person are both emailed. You choose whether the fee moves.`],
+    ['KOM campaigns', `A KOM campaign runs in the project's **KOMs** tab. It appears on any project with a service ticked **Includes visits**.
+- **KOM directory:** KOMs in the menu lists every KOM, with Instagram, TikTok, followers and how they like to collaborate. Filter by what they are open to (sponsorships, giveaways, affiliate, content creation), follower size, TikTok or phone, and which campaign they are on. Admins also see children, gift address and notes. Team members don't. Clients see only the public profile of KOMs on their shortlist.
+- **Campaign rules** (KOMs tab): how many KOMs the package includes, the usual onsite manager, outlets, the media brief link, what to shoot, posting rules (tags, collaborators, hashtags), days until the draft reel is due, rounds of changes (2), days to post after approval, and whether KOMs are paid.
+- **Visits and reels:** each KOM is one line showing where each brand stands (brands in their own colour, in the order of the services on the quotation). Click a line to open her visits and reels; Open all and Close all are at the top.
+- **Two brands, one shortlist:** in Campaign rules, choose "Use the shortlist of …". The client chooses once, and each brand project keeps its own visits and reels.
+- **Shortlist:** Add from the directory. The client is emailed and chooses up to the number in the package. The portal stops them choosing more. Once a KOM has visits booked, the client can't unselect her.
+- **Visit steps,** each with a WhatsApp button that opens the message ready to send:
+  1. **+ Visit** (choose the month), then **Check availability**.
+  2. **Enter her times.** Each time can be at a different outlet. The client sees the outlet beside each time, and confirms one or suggests another date, time and outlet.
+  3. If the client suggests a time: **Ask her about this time**, then **She can make it**.
+  4. **Send confirmation**: date, time, venue, treatment, onsite manager, what to shoot, media brief, posting rules and the reel deadline.
+  5. **3-day reminder** and **Reminder for tomorrow** appear on those days.
+  6. On the day: **Reel deadline reminder** and **Session report**. Saving the report marks the visit done.
+  7. Two days later: **Check reel status**, where you note when she expects to send the draft.
+- **Onsite manager reminders:** the onsite manager gets an email and a notification 3 days before, 1 day before, on the day, and 2 days after the visit.
+- **Welcome message:** the first Check availability to a KOM tells her she has been selected, with About the campaign (Campaign rules) and the media brief, and asks for her times. Later visits get the short version.
+- **Reel:** Add the draft link. The client approves it or asks for changes, up to the rounds in the rules. Use **Send her the changes**, then **Tell her to post** (choose the date she posts), then **Add the post link**.
+- **Message templates:** KOMs → Message templates (admins). Edit the wording of every message, with a live preview. Placeholders such as {name}, {brand} and {date} are filled in for you; a line whose placeholder has nothing to fill is left out. Go back to the original any time.
+- **What the client sees:** visit times to confirm, reels to review and KOMs still to choose appear on their Overview and Tasks tab, with a count on KOMs. Everyone who signs in for the client sees the same, and each action is recorded under the name of the person who took it.
+- **Insights:** after she posts, **Ask for her insights** sends a WhatsApp asking for a screenshot of the post's insights. The onsite manager is reminded on the day set in Campaign rules (7 days after posting). Add the screenshot link and the client sees it on the reel.
+- **Paid KOMs:** set what she receives with the Unpaid/Paid button on her card. When she posts, her fee goes into Fees & payouts under her name, ready to pay.`],
     ['Calendar', `One calendar with four layers you switch on and off: **Appointments** (KOM visits), **Live streams** (live stream sessions), **Publishing** (when content goes live) and **Deadlines** (due dates). It opens on Publishing, plus Appointments and Live streams for projects that have them. Tick Deadlines to add due dates. Your choice stays while you move around the app.
 - **Where:** Calendar in the menu, the Calendar tab on each project, and the client's own Calendar tab. In the menu's calendar, choose all clients and projects, all of one client's projects, or a single project. Each entry shows the client's logo.
 - **Which layers show:** only the ones that apply. Appointments appear only where a project has visits, and a client sees only the layers that have something for them.
@@ -1285,6 +1363,11 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 - Step lists can be reused from Templates.
 - **Undo** sits beside the last completed step; a reason is required.
 - **Activity timeline** at the bottom of each task shows steps, files, comments and changes.`],
+    ['KOM campaigns', `- The project's **KOMs** tab lists each chosen KOM with her visits and her reel. KOMs in the menu is the directory: profiles and phone numbers.
+- **Visits:** + Visit, then Check availability (WhatsApp). Enter her times for the client to confirm. Then use Send confirmation.
+- **My tasks** lists your KOM visits with the next step on each (check availability, send the confirmation, reminders, the session report, the reel check). Open takes you to the visit.
+- **If you are the onsite manager,** you get reminders 3 days before, 1 day before, on the day and 2 days after. Send the KOM her reminder from the visit. On the day, remind her of the reel deadline and write the Session report.
+- **Reels:** add the draft link when she sends it. The client approves or asks for changes (2 rounds). Once it's approved, tell her to post, then add the post link.`],
     ['Calendar', `- **Calendar** in the menu shows your projects; choose all of them, one client's, or a single project. Each entry shows the client's logo. It opens on Publishing (posting dates), plus Appointments if a project you're on has KOM visits, and Live streams if it has live stream sessions. Tick Deadlines to add due dates.
 - **Posting dates:** on a task, set Goes live and tick every platform it posts on. The service's List view then shows it in a Goes live column.
 - **Published:** once it's up, click Mark published on the calendar entry (or Mark as published on the task). Amber entries are past their date and not confirmed yet.
@@ -1321,7 +1404,9 @@ const HELP = {
   client: [
     ['Live streams and visits', [
       ['What do I do for each live stream?', 'Open the session and type the promotion for it. After the live stream, upload a screenshot of the sales within 7 days, so we can work out the commission. Your session invoice follows 7 days after the live stream.'],
-      ['None of the visit times work for us. What do I do?', 'On your calendar, tap None of these work? Suggest another time, and choose a date and time. We will confirm it with the KOM or offer other times.'],
+      ['None of the visit times work for us. What do I do?', 'Under KOMs or on your calendar, tap None of these work? and choose a date, a time and the outlet. We will check it with the KOM, or offer other times.'],
+      ['How do I choose our KOMs?', 'Open KOMs. Your shortlist shows each KOM with her Instagram and TikTok. Tap Choose on the ones you would like, up to the number in your package. To swap one, unselect her first. Once her visits are booked, ask us instead.'],
+      ['How do I review a reel?', 'When a KOM sends her draft, it shows at the top of KOMs, and we email you. Watch it, then Approve, or Ask for changes and say what to change. Each reel includes 2 rounds of changes.'],
       ['Can a colleague sign in too?', 'Yes. Tell us their Google email and we will add them. They get their own login and see the same projects.']
     ]],
     ['Getting started', [
@@ -1399,7 +1484,10 @@ const HELP = {
       ['How do I send the streamer the details?', 'Click Message streamer on the session. It opens WhatsApp with the date, times, venue, promotion, brief link and pay written out. Save their phone number under Details on the Team page, with their role set to Live streamer.'],
       ['How do I invoice someone who is not a client?', 'Accounts → Invoices → Quick invoice. Fill in who it is to and what it is for; choose a project if it belongs to one. It is numbered QI-001 onwards and appears with your other invoices; one-offs show under One-off invoices in the P&L.'],
       ['Can two people at a client sign in?', 'Yes. On the client\'s Overview, under More people who can sign in, add each person\'s Google email, then send them the invite.'],
-      ['What if the client cannot make any of the visit times?', 'They tap Suggest another time. It waits at the top of your calendar, where you confirm it or offer other times.']
+      ['What if the client cannot make any of the visit times?', 'They tap Suggest another time. It shows on the visit in the KOMs tab and at the top of your calendar. Ask the KOM with the WhatsApp button, then confirm it or offer other times.'],
+      ['How do I set up a KOM campaign for two brands?', 'Make one project per brand, each with a service ticked Includes visits. On the first, open KOMs → Campaign rules and set the number of KOMs. On the second, choose Use the shortlist of the first. Add KOMs from the directory to the first one\'s shortlist.'],
+      ['Where do the KOM WhatsApp messages come from?', 'Each visit step has its own message, built from the visit and the Campaign rules: date, time, outlet, treatment, onsite manager, what to shoot, the media brief and the posting rules. Save the KOM\'s phone number in the KOM directory and WhatsApp opens with it ready to send. With no number, the message is copied for you to paste.'],
+      ['How are paid KOMs paid?', 'On her card, set Paid and the fee. When you add her post link, the fee goes into Fees & payouts under her name, dated the month she posted. Pay it as you would any fee.']
     ]],
     ['Renewals', [
       ['What does the client see when I prepare a renewal?', 'Nothing until you send it. Save draft keeps it private. Send to client emails them and adds a Renewal proposal tab, where they can accept, ask for changes or decline. Extend directly adds the months without asking.']
@@ -1407,7 +1495,7 @@ const HELP = {
   ]
 };
 function helpSections() {
-  if (S.role === 'client') return HELP.client.filter(([h]) => h !== 'Live streams and visits' || S.clients.some(c => c.hasVisits || c.tasks.some(t => t.live)));
+  if (S.role === 'client') return HELP.client.filter(([h]) => h !== 'Live streams and visits' || S.clients.some(c => c.hasVisits || komOn(c) || c.tasks.some(t => t.live)));
   if (vendorMe()) return HELP.vendor;
   return isAdmin() ? HELP.admin.concat(HELP.team.map(([h, qs]) => ['For your team: ' + h.toLowerCase(), qs])) : HELP.team;
 }
@@ -1593,9 +1681,9 @@ function settingsPage() {
 
 /* ---------- shell ---------- */
 // the badge counts only tasks waiting on you right now: your current step, or your task when it isn't with the client
-function myOpenCount() { let n = 0; S.clients.forEach(c => c.tasks.forEach(t => { if (!taskOpen(c, t) || t.status === 'done') return; const cs = curStage(t); if (staged(t) ? (cs && cs.owner === 'gioia' && cs.assignee === S.me) : (t.assignee === S.me && !waitsClient(t))) n++; })); return n; }
+function myOpenCount() { let n = S.role === 'client' ? 0 : myVisits().filter(v => !/^(Visit coming up|Waiting for her times)/.test(v.step)).length; S.clients.forEach(c => c.tasks.forEach(t => { if (!taskOpen(c, t) || t.status === 'done') return; const cs = curStage(t); if (staged(t) ? (cs && cs.owner === 'gioia' && cs.assignee === S.me) : (t.assignee === S.me && !waitsClient(t))) n++; })); return n; }
 function sidebar() {
-  const nav = vendorMe() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Projects', 'building'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['help', 'Help', 'help']] : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['calendar', 'Calendar', 'cal'], ['billing', 'Accounts', 'chart', 'admin'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help']];
+  const nav = vendorMe() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Projects', 'building'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['help', 'Help', 'help']] : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['calendar', 'Calendar', 'cal'], ['koms', 'KOMs', 'camera', 'admin'], ['billing', 'Accounts', 'chart', 'admin'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help']];
   const bv = ['import', 'newproj'].includes(S.view) ? 'clients' : S.view === 'task' ? (S.back || {}).view : S.view, cur = bv === 'acct' ? 'billing' : bv === 'client' ? 'clients' : bv === 'ws' || bv === 'workspaces' ? 'clients' : bv, n = myOpenCount();
   return '<aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Dashboard</span></div><div class="sidelab">' + (isAdmin() ? 'Admin' : 'Team') + '</div>' + nav.filter(x => !x[3] || (x[3] === 'admin' ? isAdmin() : !isAdmin())).map(([k, l, ic]) => '<button class="nav" data-a="nav" data-v="' + k + '" aria-current="' + (cur === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span>' + (k === 'mytasks' && n ? '<span class="badge">' + n + '</span>' : '') + (k === 'billing' && billsWaiting() ? '<span class="badge">' + billsWaiting() + '</span>' : '') + '</button>').join('') +
     (isAdmin() ? '<div class="foot"><button class="nav" data-a="nav" data-v="settings" aria-current="' + (cur === 'settings') + '">' + I('cog') + '<span class="lbl">Settings</span></button></div>' : '') + '</aside>';
@@ -1603,8 +1691,8 @@ function sidebar() {
 // the client portal's own tabs on phones: the first four, then More
 let PTABS = [];
 function portalTabbar() {
-  const short = { overview: 'Overview', calendar: 'Calendar', workspaces: 'Deliverables', tasks: 'Tasks', files: 'Files', invoices: 'Invoices', proposal: 'Proposal', details: 'My details', help: 'Help', renewal: 'Renewal' };
-  const pref = ['overview', 'calendar', 'tasks', 'workspaces'], main = PTABS.length <= 5 ? PTABS : pref.map(k => PTABS.find(x => x[0] === k)).filter(Boolean), more = PTABS.filter(x => !main.includes(x));
+  const short = { overview: 'Overview', koms: 'KOMs', calendar: 'Calendar', workspaces: 'Deliverables', tasks: 'Tasks', files: 'Files', invoices: 'Invoices', proposal: 'Proposal', details: 'My details', help: 'Help', renewal: 'Renewal' };
+  const pref = ['overview', 'koms', 'calendar', 'tasks'], main = PTABS.length <= 5 ? PTABS : pref.map(k => PTABS.find(x => x[0] === k)).filter(Boolean), more = PTABS.filter(x => !main.includes(x));
   const inMore = more.some(x => x[0] === S.ptab);
   return (S.moreOpen && more.length ? '<div class="tbsheet-bg" data-a="tb-more"></div><div class="tbsheet" role="menu">' + more.map(([k, l, ic]) => '<button class="tbrow" role="menuitem" data-a="ptab" data-t="' + k + '" aria-current="' + (S.ptab === k) + '">' + I(ic) + '<span>' + esc(l) + '</span>' + I('chev', 'sm') + '</button>').join('') + '<button class="tbrow" data-a="a2hs-open">' + I('download') + '<span>Add to home screen</span>' + I('chev', 'sm') + '</button></div>' : '') +
     '<nav class="tabbar" aria-label="Main" style="grid-template-columns:repeat(' + (main.length + (more.length ? 1 : 0)) + ',1fr)">' + main.map(([k, l, ic]) => '<button data-a="ptab" data-t="' + k + '" aria-current="' + (S.ptab === k) + '">' + I(ic) + '<span>' + esc(short[k] || l) + '</span></button>').join('') +
@@ -1616,7 +1704,7 @@ function tabbar() {
   const main = vendorMe() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Projects', 'building'], ['earnings', 'Fees', 'coins'], ['files', 'Files', 'folder']]
     : isAdmin() ? [['mytasks', 'My tasks', 'check'], ['calendar', 'Calendar', 'cal'], ['clients', 'Clients', 'building'], ['billing', 'Accounts', 'chart']]
     : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['calendar', 'Calendar', 'cal'], ['earnings', 'Fees', 'coins']];
-  const more = (vendorMe() ? [['help', 'Help', 'help']] : [['calendar', 'Calendar', 'cal'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help'], ['settings', 'Settings', 'cog', 'admin']])
+  const more = (vendorMe() ? [['help', 'Help', 'help']] : [['calendar', 'Calendar', 'cal'], ['koms', 'KOMs', 'camera', 'admin'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help'], ['settings', 'Settings', 'cog', 'admin']])
     .filter(x => !main.some(m => m[0] === x[0]) && (!x[3] || isAdmin()));
   const inMore = more.some(x => x[0] === cur);
   return (S.moreOpen ? '<div class="tbsheet-bg" data-a="tb-more"></div><div class="tbsheet" role="menu">' + more.map(([k, l, ic]) => '<button class="tbrow" role="menuitem" data-a="nav" data-v="' + k + '" aria-current="' + (cur === k) + '">' + I(ic) + '<span>' + l + '</span>' + I('chev', 'sm') + '</button>').join('') + '<button class="tbrow" data-a="a2hs-open">' + I('download') + '<span>Add to home screen</span>' + I('chev', 'sm') + '</button></div>' : '') +
@@ -1630,11 +1718,11 @@ function bellMenu() {
   return '<div class="menu bellmenu"><div class="row between" style="padding:4px 8px 8px"><h3>Notifications' + (un ? ' <span class="small muted" style="font-weight:400">· ' + un + ' unread</span>' : '') + '</h3>' + (un ? '<span class="row" style="gap:12px"><button class="link small" data-a="bell-only">' + (only ? 'Show all' : 'Unread only') + '</button><button class="link small" data-a="seen-all">Mark all as read</button></span>' : '') + '</div>' + (!list.length ? '<p class="muted small" style="padding:8px">You are all caught up.</p>' : '') + list.map((e, i) => '<button class="mi nitem' + (unreadFor(e, v) ? ' unread' : '') + '" data-a="note-open" data-i="' + i + '" data-cid="' + e.cid + '">' + feedAv(e) + '<span><span>' + esc(feedWho(e)) + ' · ' + esc(e.text) + '</span><br><span class="small muted">' + esc((cAll().find(c => c.id === e.cid) || {}).company || '') + ' · ' + fmtAt(e.at) + '</span></span></button>').join('') + '<p class="small muted" style="padding:6px 8px 0;margin:0">Each of these is also emailed.</p></div>';
 }
 function topRight() {
-  const n = S.feed.filter(e => unreadFor(e, viewer())).length, who = S.role === 'client' ? client().contact : member(S.me).name;
+  const n = S.feed.filter(e => unreadFor(e, viewer())).length, who = S.role === 'client' ? (D.me && D.me.name) || client().contact : member(S.me).name;
   return '<div class="row" style="gap:6px;margin-left:auto;position:relative"><div style="position:relative"><button class="iconbtn" data-a="menu" data-m="bell" aria-label="Notifications">' + I('bell') + (n ? '<span class="badge">' + n + '</span>' : '') + '</button>' + (S.menu === 'bell' ? bellMenu() : '') + '</div><div style="position:relative"><button class="me" data-a="menu" data-m="me" aria-label="Account and view switcher"><span class="av lg' + (D.me.pic ? ' pic' : '') + '">' + (D.me.pic ? picImg(D.me.pic, who) : initials(who)) + '</span>' + I('down', 'sm') + '</button>' + (S.menu === 'me' ? meMenu() : '') + '</div></div>';
 }
 function staffShell() {
-  const c = client(), page = { help: helpPage, task: () => taskPage(c, c.tasks.find(x => x.id === S.tid)), clients: clientsPage, client: () => c ? clientPage(c) : clientsPage(), ws: () => c ? workspacePage(c) : clientsPage(), workspaces: workspacesPage, mytasks: myTasksPage, files: filesPage, calendar: calendarPage, billing: billingPage, acct: () => c ? acctPage(c) : billingPage(), import: importPage, earnings: earningsPage, templates: templatesPage, newproj: wizardPage, catalogue: cataloguePage, team: teamPage, settings: settingsPage }[S.view]();
+  const c = client(), page = { help: helpPage, task: () => taskPage(c, c.tasks.find(x => x.id === S.tid)), clients: clientsPage, client: () => c ? clientPage(c) : clientsPage(), ws: () => c ? workspacePage(c) : clientsPage(), workspaces: workspacesPage, mytasks: myTasksPage, files: filesPage, calendar: calendarPage, billing: billingPage, acct: () => c ? acctPage(c) : billingPage(), import: importPage, earnings: earningsPage, templates: templatesPage, koms: () => isAdmin() ? komsPage() : myTasksPage(), newproj: wizardPage, catalogue: cataloguePage, team: teamPage, settings: settingsPage }[S.view]();
   return '<div class="app">' + sidebar() + '<div class="main"><header class="topbar"><div class="search">' + I('search') + '<input id="gsearch" type="search" placeholder="Search clients, deliverables, tasks, files…" value="' + esc(S.q) + '" autocomplete="off" aria-label="Search"><div id="sres"></div></div>' + topRight() + '</header><main class="page">' + page + '</main></div></div>';
 }
 
@@ -1711,7 +1799,8 @@ function portalTasks(c) {
   const ps = S.pws ? ql(c, S.pws) : null, pm = ps && ps.billing === 'monthly' && !ps.adhoc ? portalMonths(c, ps) : null;
   const all = c.tasks.filter(t => canSee(c, t) && (!S.pws || t.svc === S.pws) && (!pm || t.m === pm.m)).sort((a, b) => cRank(a) - cRank(b) || ((a.due || '9') < (b.due || '9') ? -1 : 1));
   const shown = S.ptg ? all.filter(t => tGroup(t) === S.ptg) : all;
-  return '<div><h1>Tasks</h1><p class="muted" style="margin:4px 0 0">Review work, send what\'s needed and give your approvals.</p></div>' +
+  const kt = komTodos(c);
+  return '<div><h1>Tasks</h1><p class="muted" style="margin:4px 0 0">Review work, send what\'s needed and give your approvals.</p></div>' + (kt.length ? '<div class="card cabox"><h3 style="margin:0 0 6px">For your KOM campaign</h3>' + komTodoRows(c, kt) + '</div>' : '') +
     '<label class="wsselect" for="p-ws">' + I('layers') + '<span style="flex:1;display:flex;flex-direction:column"><span class="small muted">Deliverable</span><select id="p-ws" data-pws="1"><option value="">All deliverables</option>' + wsList(c).map(s => '<option value="' + esc(s.id) + '"' + (S.pws === s.id ? ' selected' : '') + '>' + esc(short(s)) + '</option>').join('') + '</select></span></label>' +
     (pm ? pm.tabs : '') + (pm && pm.locked ? pm.locked : chipsHtml(all, S.ptg, 'p-group', S.role === 'client' ? CGROUPS : null) + taskTable(shown.map(t => ({ c, t })), 'assignee')) + '<p class="small muted" style="margin:0">' + (pm ? 'Each month unlocks once its invoice is paid.' : 'Choose a deliverable to see it month by month.') + '</p>';
 }
@@ -1722,28 +1811,30 @@ function portalShell() {
     const ptabs = [['proposal', c.quote.status === 'accepted' ? 'Proposal and invoices' : 'Your proposal', 'doc'], ['details', 'My details', 'user'], ['help', 'Help', 'help']];
     PTABS = ptabs.map(x => x.slice(0, 3));
     const pbody = S.ptab === 'help' ? helpPage() : S.ptab === 'details' ? '<h1>My details</h1><div class="card stack" style="max-width:560px">' + field('d-company', 'Company', c.company) + field('d-contact', 'Contact person', c.contact) + field('d-phone', 'Phone', c.phone) + field('d-website', 'Website', c.website) + '<p class="small muted" style="margin:0">Signed in with Google.</p><div>' + btn('Save details', 'save-details') + '</div></div>' + emailPrefCard() : proposalPage(c);
-    return '<div class="app"><aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + ptabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (S.ptab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span></button>').join('') + '</aside><div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + (S.clients.length > 1 ? projectSwitch(c) : '') + '</div>' + topRight() + '</header><main class="page">' + pbody + '</main></div></div>';
+    return '<div class="app"><aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + ptabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (S.ptab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span></button>').join('') + '</aside><div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + '</div>' + topRight() + '</header>' + projBar(c) + '<main class="page">' + pbody + '</main></div></div>';
   }
-  const awaiting = open.filter(t => t.status === 'awaiting'), tosend = open.filter(t => ['cdraft', 'creview'].includes(t.status)), n = awaiting.length + tosend.length;
+  const awaiting = open.filter(t => t.status === 'awaiting'), tosend = open.filter(t => ['cdraft', 'creview'].includes(t.status)), kt = komTodos(c), n = cProjects().length > 1 ? cProjects().reduce((a, p) => a + cWaitN(p), 0) : awaiting.length + tosend.length + kt.length;
   const rp = L.renewals(c).find(r => ['sent', 'changes', 'declined'].includes(r.status)) || (S.ptab === 'renewal' && L.renewals(c).filter(r => r.status === 'accepted').pop());
   if (S.ptab === 'renewal' && !rp) S.ptab = 'overview';
-  const tabs = [['overview', 'Overview', 'home'], ...(rp ? [['renewal', 'Renewal proposal', 'refresh']] : []), ['calendar', 'Calendar', 'cal'], ['workspaces', 'Deliverables', 'layers'], ['tasks', 'Tasks', 'check'], ['files', 'Files', 'folder'], ['invoices', 'Invoices', 'receipt'], ...(c.quote.status === 'accepted' ? [['proposal', 'Proposal', 'doc']] : []), ['details', 'My details', 'user'], ['help', 'Help', 'help']];
+  const tabs = [['overview', 'Overview', 'home'], ...(rp ? [['renewal', 'Renewal proposal', 'refresh']] : []), ...(komOn(c) ? [['koms', 'KOMs', 'camera']] : []), ['calendar', 'Calendar', 'cal'], ['workspaces', 'Deliverables', 'layers'], ['tasks', 'Tasks', 'check'], ['files', 'Files', 'folder'], ['invoices', 'Invoices', 'receipt'], ...(c.quote.status === 'accepted' ? [['proposal', 'Proposal', 'doc']] : []), ['details', 'My details', 'user'], ['help', 'Help', 'help']];
   PTABS = tabs.map(x => x.slice(0, 3));
   const curTab = S.ptab === 'task' ? 'tasks' : S.ptab;
   let body;
   if (S.ptab === 'task') body = taskPage(c, c.tasks.find(x => x.id === S.tid));
+  else if (S.ptab === 'overview' && cProjects().length > 1 && S.pall !== false) body = (rp && rp.status === 'sent' ? '<div class="card row between prepcard"><span class="row" style="gap:12px;flex-wrap:nowrap">' + I('refresh') + '<span><b>Your renewal proposal is ready</b></span></span>' + btn('View renewal', 'ptab', { t: 'renewal' }) + '</div>' : '') + clientHome();
   else if (S.ptab === 'overview') body = (rp && rp.status === 'sent' ? '<div class="card row between prepcard"><span class="row" style="gap:12px;flex-wrap:nowrap">' + I('refresh') + '<span><b>Your renewal proposal is ready</b><br><span class="small muted">' + rp.months + ' more months, ' + mName(c, c.quote.months + 1) + ' to ' + mName(c, c.quote.months + rp.months) + '. Have a look and let us know.</span></span></span>' + btn('View renewal', 'ptab', { t: 'renewal' }) + '</div>' : '') + clientOverview(c, open, awaiting, tosend);
   else if (S.ptab === 'renewal') body = proposalPage(c, rp);
   else if (S.ptab === 'proposal') body = proposalPage(c, null, true);
   else if (S.ptab === 'workspaces') body = '<h1>Deliverables</h1>' + wsCards(c);
   else if (S.ptab === 'tasks') body = portalTasks(c);
+  else if (S.ptab === 'koms') body = '<h1>KOMs</h1>' + (komOn(c) ? komTab(c) : '<p class="muted">This project has no KOMs.</p>');
   else if (S.ptab === 'calendar') body = '<h1>Calendar</h1>' + calendarHtml('client');
   else if (S.ptab === 'files') body = '<h1>Files</h1>' + filesTab(c);
   else if (S.ptab === 'invoices') body = '<h1>Invoices</h1>' + invoicesTab(c, true);
   else if (S.ptab === 'help') body = helpPage();
   else body = '<h1>My details</h1><div class="card stack" style="max-width:560px">' + field('d-company', 'Company', c.company) + field('d-contact', 'Contact person', c.contact) + field('d-phone', 'Phone', c.phone) + field('d-website', 'Website', c.website) + '<p class="small muted" style="margin:0">Signed in with Google.</p><div>' + btn('Save details', 'save-details') + '</div></div>' + emailPrefCard();
-  const side = '<aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + tabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (curTab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span>' + (k === 'renewal' && rp.status === 'sent' ? '<span class="badge">1</span>' : k === 'overview' && n ? '<span class="badge">' + n + '</span>' : k === 'tasks' && awaiting.length ? '<span class="badge">' + awaiting.length + '</span>' : '') + '</button>').join('') + '</aside>';
-  return '<div class="app">' + side + '<div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + (S.clients.length > 1 ? projectSwitch(c) : '<span class="small muted">' + esc(pname(c)) + '</span>') + '</div>' + topRight() + '</header><main class="page">' + body + '</main></div></div>';
+  const side = '<aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + tabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (curTab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span>' + (k === 'renewal' && rp.status === 'sent' ? '<span class="badge">1</span>' : k === 'overview' && n ? '<span class="badge">' + n + '</span>' : k === 'tasks' && awaiting.length + kt.length ? '<span class="badge">' + (awaiting.length + kt.length) + '</span>' : k === 'koms' && kt.length ? '<span class="badge">' + kt.length + '</span>' : '') + '</button>').join('') + '</aside>';
+  return '<div class="app">' + side + '<div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + (S.clients.length > 1 ? '' : '<span class="small muted">' + esc(pname(c)) + '</span>') + '</div>' + topRight() + '</header>' + projBar(c) + '<main class="page">' + body + '</main></div></div>';
 }
 /* ---------- drawers ---------- */
 // the client's Approve / Request changes buttons, with how many revision rounds are left
@@ -1799,6 +1890,324 @@ function livePay(c, t) { const v = t.live || {}, cfg = Object.assign({}, liveCfg
   const ti = tierOf(v.streamer), srate = lvNum(v, 'srate', lvNum(v, 'rate', ti.rate)), spct = v.buddy ? 0 : lvNum(v, 'spct', ti.pct), lpct = v.buddy && v.lead ? lvNum(v, 'lpct', tierOf(v.lead).pct) : 0;
   const comm = r2(v.sales * cfg.pct / 100), base = r2(v.hours * cfg.rate), pay = r2(v.hours * srate + v.sales * spct / 100), lpay = r2(v.sales * lpct / 100), bill = r2(base + comm);
   return { cfg, comm, base, bill, srate, spct, lpct, pay, lpay, keep: r2(bill - pay - lpay) }; }
+/* ---------- KOMs: the directory, a project's shortlist, visits step by step and reels ---------- */
+const ntile = (ic, tone, label, v) => '<div class="ktile ' + tone + '"><span class="kico">' + I(ic) + '</span><div><span class="klab">' + label + '</span><b class="num">' + esc(String(v)) + '</b></div></div>';
+/* ---------- KOMs: the directory, a project's shortlist, visits step by step and reels, for each brand on the project ---------- */
+const kdir = id => (S.koms || []).find(k => k.id === id);
+const komOn = c => !!(c && c.kom);
+const komCfg = c => { const k = Object.assign({ intro: '', insDays: 7, limit: 0, reelDays: 7, rounds: 2, postDays: 3, brief: '', tags: '', shoot: '', manager: '', outlets: [], pay: 'free', fee: 0, onsite: 0, list: [], eng: {}, brands: {} }, (c && c.kom) || {}); k.engage = Object.assign({ min: 30, goals: {}, reels: [] }, k.engage || {}); return k; };
+// a brand is a service on the project ticked Includes visits
+const kBrands = c => (c && c.komBrands) || [];
+const brandOf = (c, svc) => { const b = kBrands(c).find(z => z.id === svc) || kBrands(c)[0]; return b ? b.name.replace(/\s*KOMs?\s*Campaigns?.*$/i, '').trim() || b.name : c.company; };
+// the rules for one brand: its own outlets, tags, brief and what to shoot, else the campaign's
+const kRules = (c, svc) => { const k = komCfg(c), b = k.brands[svc] || {}; return Object.assign({}, k, { outlets: (b.outlets && b.outlets.length) ? b.outlets : k.outlets, tags: b.tags || k.tags, brief: b.brief || k.brief, shoot: b.shoot || k.shoot }); };
+const komPicked = c => komCfg(c).list.filter(z => z.state === 'picked');
+const ekey = (kid, svc) => svc ? svc + ':' + kid : kid;
+const komEng = (c, kid, svc) => { const k = komCfg(c), g = Object.assign({ pay: k.pay || 'free', amount: k.fee || 0, product: '', note: '' }, k.eng[ekey(kid, svc)] || {}); g.reel = Object.assign({ status: 'waiting', drafts: [], rounds: [] }, g.reel || {}); return g; };
+const igUrl = h => h ? 'https://www.instagram.com/' + h : '', ttUrl = h => h ? 'https://www.tiktok.com/@' + h : '';
+const komLinks = k => [k.ig ? '<a href="' + esc(igUrl(k.ig)) + '" target="_blank" rel="noopener">@' + esc(k.ig) + '</a>' : '', k.tiktok ? '<a href="' + esc(ttUrl(k.tiktok)) + '" target="_blank" rel="noopener">TikTok</a>' : ''].filter(Boolean).join(' · ');
+const VST = { asking: ['Asking the KOM for times', 'gold'], proposed: ['Times offered · client to confirm', 'gold'], counter: ['Client suggested a time', 'gold'], confirmed: ['Booked', 'info'], done: ['Done', 'ok'], cancelled: ['Cancelled', 'lock'], hold: ['On hold', 'lock'] };
+const vpill = e => { const v = VST[e.status] || VST.confirmed; return '<span class="pill ' + v[1] + '">' + esc(v[0]) + '</span>'; };
+const vwhen = e => e.date ? dshort(e.date) + (e.time ? ', ' + hm(e.time) + (e.end ? '–' + hm(e.end) : '') : '') : e.month ? 'In ' + MONTHS[+e.month.slice(5, 7) - 1] + ' ' + e.month.slice(0, 4) : 'No date yet';
+const daysTo = d => d ? Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(TODAY + 'T00:00:00Z')) / 864e5) : null;
+const isoPlus = (d, n) => { const z = new Date(d + 'T00:00:00Z'); z.setUTCDate(z.getUTCDate() + n); return z.toISOString().slice(0, 10); };
+const kd5 = (c, kid) => (c.events || []).filter(e => e.kid === kid);
+/* The WhatsApp messages to KOMs. Admins can edit each one under KOMs → Message templates.
+   {placeholders} are filled in from the visit and the campaign rules. A line whose placeholder has nothing to fill is left out,
+   and so is a *Heading* line when the line under it is left out. */
+const KMSG = [
+  ['welcome', 'Welcome and check availability', 'The first time you check a KOM\'s availability on a project', `Hi {name}, this is {me} from Gioia.
+
+Congratulations! You have been selected for the {campaign} with {brands}. We are so happy to have you on board.
+
+*About the campaign*
+{about}
+Media brief: {brief}
+
+To start, we would love to book your first visit to {brand}{for_treatment}. Could you send us 3 dates and times in {month} that work for you?
+{outlet_line}
+
+Thank you, and welcome!`],
+  ['ask', 'Check availability', 'Later visits', `Hi {name}, this is {me} from Gioia.
+We would love to book your visit to {brand}{for_treatment}.
+Could you send us 3 dates and times in {month} that work for you?
+{outlet_line}
+Thank you!`],
+  ['check', 'The client suggested another time', 'When the client suggests their own time', `Hi {name}, {brand} could not make the times you offered.
+Would {date} at {venue} work for you instead?
+Their note: "{client_note}"
+If not, please send us 2 or 3 other times. Thank you!`],
+  ['conf', 'Visit confirmation', 'Send confirmation', `Hi {name}, your visit is confirmed! Here are the details:
+
+*{brand}*
+Date: {date}
+Venue: {venue}
+Treatment: {treatment}
+Onsite: {onsite}
+
+*What to shoot*
+{shoot}
+Media brief: {brief}
+*When you post IG stories or highlights*
+{tags}
+
+See you there! Reply here if anything changes.`],
+  ['d3', '3 days before', '3-day reminder', `Hi {name}, a reminder that your visit to {brand} is in 3 days: {date} at {venue}.
+Media brief: {brief}
+Let us know if anything changes. See you soon!`],
+  ['d1', 'The day before', 'Reminder for tomorrow', `Hi {name}, see you tomorrow at {brand}! {date} at {venue}.
+{onsite} will meet you there.
+Please arrive 10 minutes early. Reply here if anything changes.`],
+  ['day', 'On the day: reel deadline', 'Reel deadline reminder (filming visits)', `Thank you for coming today, {name}!
+A reminder that your draft reel is due by {due}. {brand} will review it before you post.`],
+  ['d2', '2 days after: reel check', 'Check reel status', `Hi {name}, hope you enjoyed your visit to {brand}!
+A gentle reminder that your draft reel {due_when}. Can we check if the draft will be ready soon?`],
+  ['changes', 'Changes from the client', 'Send her the changes', `Hi {name}, {brand} has reviewed your reel. They would like these changes:
+
+{changes}
+
+Please send us the new version tomorrow. Thank you!`],
+  ['go', 'Approved: schedule the post', 'Tell her to post', `Hi {name}, great news: {brand} has approved your reel!
+
+Please schedule to post it on {post_date}.
+{tags}
+
+Send us the link once it is up. Thank you!`],
+  ['insights', 'Insights screenshot', 'Ask for her insights', `Hi {name}, thank you for posting your {brand} reel!
+
+Could you send us a screenshot of the post's insights (views, reach, likes, comments, shares and saves)? It goes into {brand}'s campaign report.
+
+Thank you!`]
+];
+const KVARS = [['name', 'KOM\'s first name'], ['me', 'Your first name'], ['campaign', 'Project name'], ['brands', 'All brands on the project'], ['brand', 'This brand'], ['about', 'About the campaign (Campaign rules)'], ['brief', 'Media brief link'], ['month', 'Month of the visit'], ['outlet_line', 'The venue, or the outlets to choose from'], ['treatment', 'Treatment on the visit'], ['for_treatment', '" for the …" treatment, or nothing'], ['date', 'Date and time'], ['venue', 'Outlet'], ['onsite', 'Onsite manager (filming visits)'], ['shoot', 'What to shoot (filming visits)'], ['tags', 'Posting rules'], ['due', 'Draft reel due date'], ['due_when', 'When the draft is due, in words'], ['client_note', 'The client\'s note'], ['changes', 'The client\'s changes'], ['post_date', 'Date to post']];
+const KINLINE = ['for_treatment'];
+const kmTpl = k => ((S.komMsgs || {})[k]) || (KMSG.find(z => z[0] === k) || [])[3] || '';
+function kmFill(tpl, v) {
+  const out = [], lines = String(tpl).split('\n');
+  lines.forEach(l => { const keys = (l.match(/\{(\w+)\}/g) || []).map(z => z.slice(1, -1));
+    if (keys.some(k => k in v && !v[k] && !KINLINE.includes(k))) { if (out.length && /^\*[^*]+\*$/.test(out[out.length - 1].trim())) out.pop(); return; }
+    out.push(l.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m)); });
+  // a heading with nothing under it goes too, and blank lines never double up
+  return out.filter((l, i, a) => !(/^\*[^*]+\*$/.test(l.trim()) && (i === a.length - 1 || !a[i + 1].trim()))).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const monthName = ym => { if (!/^\d{4}-\d{2}/.test(ym || '')) return ''; return MONTHS[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4); };
+function komVars(c, e) {
+  const k = kRules(c, e.svc), kd = kdir(e.kid) || { name: e.kom || '' }, pk = komCfg(c), film = e.film !== false, mgr = film ? member(e.manager || k.manager) : null;
+  const due = e.date && k.reelDays ? isoPlus(e.date, k.reelDays) : '', left = due ? daysTo(due) : null;
+  return { name: (kd.name || '').split(' ')[0], me: (member(S.me) || { name: 'Gioia' }).name.split(' ')[0], campaign: pname(c), brands: kBrands(c).map(b => brandOf(c, b.id)).join(' and ') || brandOf(c, e.svc), brand: brandOf(c, e.svc),
+    about: pk.intro || '', brief: k.brief || '', month: monthName(e.month || e.date) || 'the coming weeks',
+    outlet_line: k.outlets.length > 1 ? 'Please include the outlet for each. You are welcome to choose different outlets: ' + k.outlets.join(', ') + '.' : k.outlets.length ? 'The venue is our ' + k.outlets[0] + ' outlet.' : '',
+    treatment: e.treatment || '', for_treatment: e.treatment ? ' for the ' + e.treatment : '', date: e.date ? dlong(e.date) + (e.time ? ', ' + hm(e.time) + (e.end ? ' to ' + hm(e.end) : '') : '') : '', venue: e.outlet || '', onsite: mgr ? mgr.name + (mgr.phone ? ' (' + mgr.phone + ')' : '') : '',
+    shoot: film ? k.shoot || '' : '', tags: k.tags || '', due: due ? dlong(due) : '', due_when: !due ? 'will be due soon' : left > 0 ? 'is due in ' + left + (left === 1 ? ' day\'s' : ' days\'') + ' time, as the due date is ' + dlong(due) : left === 0 ? 'is due today, ' + dlong(due) : 'was due on ' + dlong(due),
+    client_note: e.cnote || '', changes: '', post_date: '' };
+}
+// the WhatsApp messages to the KOM, one for each step of a visit
+function komMsg(c, e, step) {
+  const first0 = step === 'ask' && !kd5(c, e.kid).some(z => z !== e && ((z.sent && z.sent.ask) || z.status !== 'asking')) && !(e.sent && e.sent.ask);
+  return kmFill(kmTpl(first0 ? 'welcome' : step), komVars(c, e));
+}
+function reelMsg(c, kid, step, svc, postOn) {
+  const r = komEng(c, kid, svc).reel, last = (r.rounds || []).slice(-1)[0], ev = kd5(c, kid).filter(z => z.svc === svc && z.status === 'done').sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0] || { kid, svc };
+  const v = Object.assign(komVars(c, Object.assign({}, ev, { kid, svc })), { changes: last ? last.note : '', post_date: (postOn || r.postOn) ? dlong(postOn || r.postOn) : '' });
+  return kmFill(kmTpl(step === 'changes' ? 'changes' : step === 'insights' ? 'insights' : 'go'), v);
+}
+// admins edit the message templates; a preview fills them in with a real visit
+function kmPreview(text) {
+  const c = cAll().find(z => z.kom && (z.events || []).some(e => e.kid)), e = c && ((c.events || []).find(z => z.kid && z.status === 'confirmed') || (c.events || []).find(z => z.kid));
+  if (!c || !e) return null;
+  return { who: e.kom, text: kmFill(text, Object.assign(komVars(c, Object.assign({}, e, { film: true })), { changes: 'Please mention the skin analysis in the first 5 seconds.', post_date: dlong(isoPlus(TODAY, 3)), client_note: 'Afternoon works better' })) };
+}
+function kmEditor(M) {
+  const key = M.key || 'welcome', def = KMSG.find(z => z[0] === key), cur = M.text !== undefined ? M.text : kmTpl(key), changed = !!(S.komMsgs || {})[key];
+  const pv = kmPreview(cur);
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:980px"><div class="row between"><h2>WhatsApp message templates</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div>' +
+    '<div class="kmgrid"><div class="stack" style="gap:4px">' + KMSG.map(([k, l, w]) => '<button class="kmitem' + (k === key ? ' on' : '') + '" data-a="km-pick" data-k="' + k + '"><b>' + esc(l) + '</b>' + ((S.komMsgs || {})[k] ? ' <span class="pill gold">Edited</span>' : '') + '<br><span class="small muted">' + esc(w) + '</span></button>').join('') + '</div>' +
+    '<div class="stack" style="gap:10px;min-width:0"><div class="field"><label for="km-text">' + esc(def[1]) + '</label><textarea id="km-text" rows="14" style="font-family:inherit">' + esc(cur) + '</textarea></div>' +
+    '<p class="small muted" style="margin:0">Click a placeholder to add it where your cursor is. A line whose placeholder has nothing to fill in is left out of the message. *Words between stars* show in bold on WhatsApp.</p>' +
+    '<div class="row" style="gap:6px;flex-wrap:wrap">' + KVARS.map(([k, l]) => '<button class="fchip" style="padding:4px 9px;font-size:12px" data-a="km-ins" data-k="' + k + '" title="' + esc(l) + '">{' + k + '}</button>').join('') + '</div>' +
+    (pv ? '<div class="field"><span class="lab">Preview, with ' + esc(pv.who) + '\'s visit</span><div class="kmprev" id="km-prev">' + esc(pv.text) + '</div></div>' : '') +
+    '<div class="row">' + btn('Save', 'km-save') + (changed ? btn('Go back to the original', 'km-reset', {}, 'quiet') : '') + btn('Close', 'close-modal', {}, 'quiet') + '</div></div></div></div></div>';
+}
+function komSlSync() { const M = S.modal; if (!M) return; document.querySelectorAll('[data-slk]').forEach(el => { const id = el.dataset.slk; M.sel = (M.sel || []).filter(z => z !== id); if (el.checked) M.sel.push(id); }); }
+const waTo = async (phone, txt, who) => { let ph = String(phone || '').replace(/\D/g, ''); if (ph.length === 8) ph = '65' + ph;
+  if (ph) window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(txt), '_blank');
+  else { try { await navigator.clipboard.writeText(txt); toast('No phone number saved for ' + (who || 'her') + ', so the message is copied. Paste it into WhatsApp.'); } catch (er) { S.modal = { kind: 'invite', text: txt }; render(); } } };
+const waBtn = (label, a, d) => btn(I('send', 'sm') + label, a, d, 'ghost sm');
+// what happens next on a visit: one or two buttons, with WhatsApp where the KOM needs a message
+function visitSteps(c, e) {
+  const s = e.sent || {}, d = daysTo(e.date), cl = S.role === 'client', id = { id: e.id, cid: c.id };
+  if (cl) { if (e.status === 'proposed') { const sib = e.gid ? (c.events || []).filter(z => z.gid === e.gid).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) : [e]; return '<div class="row" style="gap:6px;flex-wrap:wrap">' + sib.map(z => '<button class="calslot" data-a="ev-confirm" data-id="' + z.id + '" data-cid="' + c.id + '">' + vwhen(z) + (z.outlet ? ' · ' + esc(z.outlet) : '') + '<span>Confirm</span></button>').join('') + '<button class="link small" data-a="ev-counter-open" data-id="' + e.id + '" data-cid="' + c.id + '">None of these work?</button></div>'; }
+    return e.status === 'counter' ? '<span class="small muted">Gioia is checking your time with her</span>' : e.status === 'asking' ? '<span class="small muted">Gioia is asking her for her times</span>' : ''; }
+  const done = k => s[k] ? '<span class="small ok">' + I('tick', 'sm') + '</span>' : '', b = [];
+  if (e.status === 'asking') b.push(waBtn(s.ask ? 'Check availability again' : 'Check availability', 'kv-wa', Object.assign({ step: 'ask' }, id)), btn('Enter her times', 'ev-open', id, 'sm'));
+  else if (e.status === 'proposed') b.push('<span class="small muted">Waiting for the client to pick one</span>', btn('Confirm for the client', 'ev-confirm', id, 'quiet sm'));
+  else if (e.status === 'counter') b.push(waBtn('Ask her about this time', 'kv-wa', Object.assign({ step: 'check' }, id)) + done('check'), btn(I('tick', 'sm') + 'She can make it', 'ev-confirm', id, 'sm'), btn('Offer other times', 'ev-open', id, 'quiet sm'));
+  else if (e.status === 'confirmed') {
+    b.push(waBtn(s.conf ? 'Confirmation sent' : 'Send confirmation', 'kv-wa', Object.assign({ step: 'conf' }, id)) + done('conf'));
+    if (d !== null && d <= 3 && d >= 2) b.push(waBtn('3-day reminder', 'kv-wa', Object.assign({ step: 'd3' }, id)) + done('d3'));
+    if (d === 1) b.push(waBtn('Reminder for tomorrow', 'kv-wa', Object.assign({ step: 'd1' }, id)) + done('d1'));
+    if (d !== null && d <= 0) b.push(...(e.film !== false ? [waBtn('Reel deadline reminder', 'kv-wa', Object.assign({ step: 'day' }, id)) + done('day')] : []), btn(I('clipboard', 'sm') + 'Session report', 'kv-report', id, 'sm'));
+  } else if (e.status === 'done') {
+    const r = e.kid ? komEng(c, e.kid, e.svc).reel : {}, last = kd5(c, e.kid).filter(z => z.svc === e.svc && z.status === 'done' && z.date).sort((x, y) => y.date.localeCompare(x.date))[0];
+    if (e.kid && d !== null && d <= -2 && last === e && !['review', 'approved', 'posted'].includes(r.status)) b.push(waBtn('Check reel status', 'kv-d2', id) + done('d2'));
+    b.push(btn(e.report ? 'Session report' : 'Add session report', 'kv-report', id, 'quiet sm'));
+  }
+  return '<div class="row" style="gap:6px;flex-wrap:wrap">' + b.join('') + (['asking', 'proposed', 'counter', 'confirmed', 'hold'].includes(e.status) ? '<button class="iconbtn sm" data-a="kv-more" data-id="' + e.id + '" data-cid="' + c.id + '" aria-label="More">' + I('grip', 'sm') + '</button>' : '') + '</div>';
+}
+function visitRow(c, e) {
+  const m = e.film !== false ? member(e.manager || komCfg(c).manager) : null, sib = e.gid ? (c.events || []).filter(z => z.gid === e.gid).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) : [e];
+  const many = sib.length > 1 && sib.some(z => (z.outlet || '') !== (e.outlet || ''));
+  return '<div class="kvrow"><div class="kvwhen"><b>' + (many ? sib.map(z => vwhen(z) + (z.outlet ? ' <span class="muted" style="font-weight:400">' + esc(z.outlet) + '</span>' : '')).join('<br>') : sib.map(vwhen).join(' or ')) + '</b><span class="small muted">' + esc([many ? '' : e.outlet, e.treatment].filter(Boolean).join(' · ')) + '</span>' + (S.role !== 'client' ? '<span class="small muted">' + (m ? I('camera', 'sm') + ' ' + esc(m.name.split(' ')[0]) : e.film === false ? 'Treatment only' : '') + '</span>' : '') + '</div><div class="kvst">' + vpill(e) + (e.report && e.report.shot ? '<span class="small muted" title="' + esc(e.report.shot) + '">Report in</span>' : '') + '</div>' + visitSteps(c, e) + '</div>';
+}
+const RST = { waiting: ['Waiting for the draft', ''], review: ['With the client to review', 'gold'], changes: ['KOM making changes', 'crit'], approved: ['Approved · to post', 'ok'], posted: ['Posted', 'ok'] };
+function reelBlock(c, kid, svc) {
+  const k = komCfg(c), g = komEng(c, kid, svc), r = g.reel, cl = S.role === 'client', st = RST[r.status] || RST.waiting, last = (r.drafts || []).slice(-1)[0], used = (r.rounds || []).length, max = k.rounds, D = { kid, svc: svc || '', cid: c.id };
+  let h = '<div class="reel"><div class="row between"><span class="row" style="gap:8px"><b>Reel</b><span class="pill ' + st[1] + '">' + st[0] + '</span>' + (r.expected && !['approved', 'posted'].includes(r.status) ? '<span class="small muted">Expected ' + dshort(r.expected) + '</span>' : '') + (r.due && r.status === 'waiting' ? '<span class="small ' + (r.due < TODAY ? 'bad' : 'muted') + '">Due ' + dshort(r.due) + '</span>' : '') + '</span>' + (!cl && g.pay !== 'free' && isAdmin() ? '<span class="small muted">' + (g.amount ? sm(g.amount) + ' after posting' : 'Paid') + '</span>' : '') + '</div>';
+  if (last && r.status !== 'posted') h += '<div class="small">' + I('link', 'sm') + ' <a href="' + esc(last.link) + '" target="_blank" rel="noopener">Draft' + (r.drafts.length > 1 ? ' version ' + r.drafts.length : '') + '</a>' + (last.note ? ' · ' + esc(last.note) : '') + '</div>';
+  (r.rounds || []).forEach((z, i) => { h += '<div class="small muted">Changes, round ' + (i + 1) + ': "' + esc(z.note) + '"</div>'; });
+  if (r.status === 'posted') h += '<div class="small">' + I('tick', 'sm') + ' Posted ' + dshort(r.postedAt) + ' · <a href="' + esc(r.url) + '" target="_blank" rel="noopener">View the post</a>' + (r.stories ? ' · <span class="muted">Bonus: ' + esc(r.stories) + '</span>' : '') + '</div>' +
+    '<div class="small">' + (r.insights ? I('chart', 'sm') + ' <a href="' + esc(r.insights.link) + '" target="_blank" rel="noopener">Insights screenshot</a>' + (r.insights.note ? ' · ' + esc(r.insights.note) : '') : cl ? '<span class="muted">Insights to follow</span>' : '<span class="muted">Insights: ' + (r.insAsk ? 'asked ' + dshort(r.insAsk.slice(0, 10)) : k.insDays ? 'ask her on ' + dshort(isoPlus(r.postedAt, k.insDays)) : 'not asked yet') + '</span>') + '</div>';
+  if (!cl && r.status === 'posted' && !r.insights) h += '<div class="row" style="gap:6px;flex-wrap:wrap">' + waBtn(r.insAsk ? 'Ask again for insights' : 'Ask for her insights', 'kr-wa', Object.assign({ step: 'insights' }, D)) + btn('Add the screenshot link', 'kr-ins', D, 'sm') + '</div>';
+  if (cl && r.status === 'review') h += '<div class="row" style="gap:8px">' + btn(I('tick', 'sm') + 'Approve', 'kr-ok', D, 'sm') + (used < max ? btn('Ask for changes', 'kr-chg', D, 'ghost sm') + '<span class="small muted">' + (max - used) + ' of ' + max + ' round' + (max === 1 ? '' : 's') + ' of changes left</span>' : '<span class="small muted">The ' + max + ' rounds of changes are used</span>') + '</div>';
+  if (!cl) {
+    const b = [];
+    if (['waiting', 'changes'].includes(r.status)) b.push(btn(I('upload', 'sm') + 'Add the draft link', 'kr-draft', D, 'sm'));
+    if (r.status === 'changes') b.push(waBtn('Send her the changes', 'kr-wa', Object.assign({ step: 'changes' }, D)));
+    if (r.status === 'review') b.push(btn('Approve for the client', 'kr-ok', D, 'quiet sm'));
+    if (r.status === 'approved') b.push(waBtn(r.goAt ? 'Told her to post' + (r.postOn ? ' on ' + dshort(r.postOn) : '') : 'Tell her to post', 'kr-go', D) + (r.goAt ? '<span class="small ok">' + I('tick', 'sm') + '</span>' : ''), btn('Add the post link', 'kr-post', D, 'sm'));
+    if (r.status !== 'posted' && r.status !== 'approved') b.push(btn('Expected date', 'kr-exp', D, 'quiet sm'));
+    if (b.length) h += '<div class="row" style="gap:6px;flex-wrap:wrap">' + b.join('') + '</div>';
+  }
+  return h + '</div>';
+}
+// one card per chosen KOM: for each brand, her visits, then her reel
+function komCard(c, kid, brands) {
+  const k = kdir(kid) || { name: 'Unknown KOM' }, cl = S.role === 'client', multi = kBrands(c).length > 1;
+  const sec = b => { const svc = b ? b.id : '', evs = kd5(c, kid).filter(e => !b || e.svc === svc || (!e.svc && b === kBrands(c)[0])).sort((x, y) => (x.date || '9').localeCompare(y.date || '9')), g = komEng(c, kid, svc), seenG = new Set();
+    const shown = evs.filter(e => (e.status !== 'cancelled' || S.showCancelled) && !(e.gid && (seenG.has(e.gid) || !seenG.add(e.gid)))), nC = evs.filter(e => e.status === 'cancelled').length;
+    return '<div class="kbrand bc' + Math.max(0, kBrands(c).indexOf(b)) + '">' + (multi ? '<div class="row between"><h3 style="margin:0">' + esc(brandOf(c, svc)) + '</h3>' + (cl ? '' : '<span class="row" style="gap:6px">' + btn(I('plus', 'sm') + 'Visit', 'kv-new', { kid, svc, cid: c.id }, 'quiet sm') + (isAdmin() ? btn(g.pay === 'free' ? 'Unpaid' : g.pay === 'paid' ? 'Paid' : 'Paid + product', 'ke-open', { kid, svc, cid: c.id }, 'quiet sm') : '') + '</span>') + '</div>' : '') +
+      (shown.length ? '<div class="kvlist">' + shown.map(e => visitRow(c, e)).join('') + '</div>' : '<p class="small muted" style="margin:0">' + (cl ? 'Gioia will arrange her visit with you.' : 'No visit yet.') + '</p>') + (nC ? '<button class="link small" style="align-self:flex-start" data-a="kv-showc">' + (S.showCancelled ? 'Hide' : 'Show') + ' ' + nC + ' cancelled</button>' : '') +
+      (g.reel.status !== 'waiting' || g.reel.expected || evs.some(e => e.status === 'done') ? reelBlock(c, kid, svc) : '') + '</div>'; };
+  const one = kBrands(c)[0], open = !!(S.kOpen || {})[kid], all = kBrands(c);
+  // closed: one line saying where each brand stands
+  const where = b => { const svc = b ? b.id : '', evs = kd5(c, kid).filter(e => !b || e.svc === svc), r = komEng(c, kid, svc).reel, nx = evs.filter(e => ['asking', 'proposed', 'counter'].includes(e.status))[0] || evs.filter(e => e.status === 'confirmed' && e.date >= TODAY).sort((x, y) => x.date.localeCompare(y.date))[0];
+    const st = r.status !== 'waiting' ? (RST[r.status] || RST.waiting) : nx ? [nx.status === 'confirmed' ? 'Visit ' + dshort(nx.date) : (VST[nx.status] || [''])[0], nx.status === 'confirmed' ? 'info' : 'gold'] : evs.some(e => e.status === 'done') ? RST.waiting : ['No visit yet', 'lock'];
+    return '<span class="ksum bc' + Math.max(0, all.indexOf(b)) + '">' + (b && all.length > 1 ? '<b>' + esc(brandOf(c, svc)) + '</b>' : '') + '<span class="pill ' + st[1] + '">' + esc(st[0]) + '</span></span>'; };
+  const head = '<button class="khead" data-a="kc-tog" data-kid="' + kid + '" aria-expanded="' + open + '">' + I(open ? 'chevd' : 'chev', 'sm') + '<span class="av">' + esc(initials(k.name)) + '</span><span class="kname"><b>' + esc(k.name) + '</b>' + (k.member && !cl ? ' <span class="small muted">· ' + esc(k.member) + '</span>' : '') + '</span>' + (open ? '' : '<span class="ksums">' + (brands.length ? brands : [null]).map(where).join('') + '</span>') + '</button>';
+  if (!open) return '<div class="card komcard closed">' + head + '</div>';
+  return '<div class="card stack komcard"><div class="row between">' + head + (cl || multi ? '' : '<span class="row" style="gap:6px">' + btn(I('plus', 'sm') + 'Visit', 'kv-new', { kid, svc: one ? one.id : '', cid: c.id }, 'quiet sm') + (isAdmin() ? btn(komEng(c, kid, one && one.id).pay === 'free' ? 'Unpaid' : 'Paid', 'ke-open', { kid, svc: one ? one.id : '', cid: c.id }, 'quiet sm') : '') + '</span>') + '</div><div class="small" style="margin:-8px 0 0 64px">' + komLinks(k) + (k.followers ? ' <span class="muted">· ' + esc(k.followers) + ' followers</span>' : '') + '</div>' +
+    '<div class="kbrands' + (brands.length > 1 ? ' two' : '') + '">' + (brands.length ? brands.map(sec).join('') : sec(null)) + '</div></div>';
+}
+// social media engagement: the brand's own reels, each to reach a number of likes and comments from the KOMs
+function engageCard(c, brands) {
+  const k = komCfg(c), E = k.engage, cl = S.role === 'client', goals = brands.filter(b => E.goals[b.id]);
+  if (!goals.length && !E.reels.length) return '';
+  const met = r => r.count >= E.min;
+  return '<div class="card stack"><div class="row between"><div><h2 style="margin:0">Social media engagement</h2><p class="small muted" style="margin:2px 0 0">Each reel on the brand\'s own Instagram reaches at least ' + E.min + ' likes and comments from our KOM community.</p></div>' + (cl ? '' : btn(I('plus', 'sm') + 'Add a brand reel', 'kg-open', { cid: c.id }, 'sm')) + '</div>' +
+    '<div class="ktiles">' + goals.map(b => { const n = E.reels.filter(r => r.svc === b.id && met(r)).length; return ntile('chat', n >= E.goals[b.id] ? 'ok' : '', esc(brandOf(c, b.id)) + ' reels', n + ' of ' + E.goals[b.id]); }).join('') + '</div>' +
+    (E.reels.length ? '<div class="tscroll"><table class="tbl"><thead><tr><th>Reel</th><th>Brand</th><th>Posted</th><th class="right">Likes + comments</th><th>KOMs engaged</th>' + (cl ? '' : '<th></th>') + '</tr></thead><tbody>' + E.reels.filter(r => brands.some(b => b.id === r.svc)).sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(r => '<tr><td><a href="' + esc(r.url) + '" target="_blank" rel="noopener">Open</a></td><td>' + esc(brandOf(c, r.svc)) + '</td><td>' + (r.date ? dshort(r.date) : '') + '</td><td class="right num">' + (met(r) ? '<span class="ok">' + I('tick', 'sm') + ' ' : '<span>') + r.count + ' / ' + E.min + '</span></td><td class="small">' + (r.kids || []).length + '</td>' + (cl ? '' : '<td class="right">' + btn('Update', 'kg-open', { cid: c.id, id: r.id }, 'quiet sm') + '</td>') + '</tr>').join('') + '</tbody></table></div>' : '<p class="small muted" style="margin:0">' + (cl ? 'Your reels and their engagement will show here.' : 'Add each reel the brand posts, then update its likes and comments.') + '</p>') + '</div>';
+}
+function komTodos(c) {
+  if (!komOn(c)) return [];
+  const k = komCfg(c), out = [], picked = k.list.filter(z => z.state === 'picked').length, multi = kBrands(c).length > 1, nm = kid => (kdir(kid) || {}).name || 'KOM';
+  if (k.limit && picked < k.limit && k.list.length > picked) out.push({ ic: 'users', title: 'Choose your KOMs', sub: picked + ' of ' + k.limit + ' chosen', b: 'Choose', t: 'koms' });
+  const seen = new Set();
+  (c.events || []).filter(e => e.status === 'proposed' && e.date >= TODAY).forEach(e => { const g = e.gid || e.id; if (seen.has(g)) return; seen.add(g); const n = e.gid ? c.events.filter(z => z.gid === e.gid && z.date >= TODAY).length : 1;
+    out.push({ ic: 'cal', title: 'Confirm a visit time: ' + e.kom, sub: (multi ? brandOf(c, e.svc) + ' · ' : '') + n + ' time' + (n === 1 ? '' : 's') + ' to choose from', b: 'Choose a time', t: 'koms' }); });
+  k.list.filter(z => z.state === 'picked').forEach(z => (kBrands(c).length ? kBrands(c).map(b => b.id) : ['']).forEach(svc => { const r = komEng(c, z.kid, svc).reel;
+    if (r.status === 'review') out.push({ ic: 'camera', title: 'Review the reel: ' + nm(z.kid), sub: (multi ? brandOf(c, svc) + ' · ' : '') + 'ready for your approval', b: 'Review', t: 'koms' }); }));
+  return out;
+}
+const komTodoRows = (c, list) => list.map(x => '<div class="carow"><span class="oico gold">' + I(x.ic) + '</span><span class="cat"><b>' + esc(x.title) + '</b><span class="small muted">' + esc(x.sub) + '</span></span>' + btn(x.b, 'ptab', { t: x.t }) + '</div>').join('');
+function komTab(c) {
+  const cl = S.role === 'client', k = komCfg(c), list = k.list, picked = list.filter(z => z.state === 'picked'), lim = k.limit, all = kBrands(c);
+  if (S.kb && !all.some(b => b.id === S.kb)) S.kb = '';
+  const brands = S.kb ? all.filter(b => b.id === S.kb) : all, keys = all.length ? all.map(b => b.id) : [''];
+  const reels = picked.flatMap(z => keys.map(svc => komEng(c, z.kid, svc).reel)), posted = reels.filter(r => r.status === 'posted').length, toRev = reels.filter(r => r.status === 'review').length;
+  const film = (c.events || []).filter(e => e.film !== false && e.status === 'done').length;
+  let h = '<div class="row between" style="margin-bottom:4px;align-items:flex-start"><div class="ktiles">' + ntile('users', '', 'KOMs chosen', picked.length + (lim ? ' of ' + lim : '')) + ntile('cal', '', k.onsite ? 'Onsite visits' : 'Visits done', film + (k.onsite ? ' of ' + k.onsite : '')) + ntile('tick', 'ok', 'Reels posted', posted + ' of ' + reels.length) + (toRev ? ntile('clock', 'gold', cl ? 'Reels to review' : 'With the client', toRev) : '') + '</div>' + (cl ? '' : btn(I('cog', 'sm') + 'Campaign rules', 'kc-open', { cid: c.id }, 'quiet')) + '</div>';
+  { const briefs = (all.length ? all : [{ id: '' }]).map(b => [brandOf(c, b.id), kRules(c, b.id).brief]).filter(z => z[1]);
+    if (k.intro || briefs.length) h += '<details class="card kabout"' + (S.kAbout ? ' open' : '') + '><summary data-a="kabout-tog"><b>About the campaign</b>' + (cl ? '' : ' <span class="small muted">· edit in Campaign rules</span>') + '</summary><div class="stack" style="gap:8px;margin-top:10px">' + (k.intro ? '<p style="margin:0;white-space:pre-wrap">' + esc(k.intro) + '</p>' : '') + (briefs.length ? '<div class="row" style="gap:14px;flex-wrap:wrap">' + briefs.map(([n2, u]) => '<a href="' + esc(u) + '" target="_blank" rel="noopener" class="row" style="gap:6px">' + I('doc', 'sm') + esc(n2) + ' project summary and media brief</a>').join('') + '</div>' : '') + '</div></details>'; }
+  if (all.length > 1) h += '<div class="chips" style="margin:6px 0 12px">' + [['', 'All brands']].concat(all.map(b => [b.id, brandOf(c, b.id)])).map(([v, l]) => '<button class="fchip" data-a="kb-set" data-v="' + v + '" aria-pressed="' + ((S.kb || '') === v) + '">' + esc(l) + '</button>').join('') + '</div>';
+  const revList = cl ? picked.flatMap(z => keys.filter(svc => komEng(c, z.kid, svc).reel.status === 'review').map(svc => ({ kid: z.kid, svc }))) : [];
+  if (revList.length) h += '<div class="card stack" style="border-color:#efdcbc"><h2 style="margin:0">Reels waiting for your review</h2>' + revList.map(z => '<div><b>' + esc((kdir(z.kid) || {}).name || '') + '</b>' + (all.length > 1 ? ' <span class="small muted">· ' + esc(brandOf(c, z.svc)) + '</span>' : '') + reelBlock(c, z.kid, z.svc) + '</div>').join('') + '</div>';
+  // choosing from the shortlist
+  const open = cl && (!lim || picked.length < lim), full = lim && picked.length >= lim && !S.slOpen;
+  if (full) h += '<div class="card row between"><span><b>' + (cl ? 'Your KOMs' : 'Shortlist') + '</b> <span class="small muted">· all ' + lim + ' chosen' + (list.length > picked.length ? ', ' + (list.length - picked.length) + ' more on the shortlist' : '') + '</span></span>' + btn(cl ? 'See or change' : 'Open the shortlist', 'sl-toggle', {}, 'quiet sm') + '</div>';
+  else h += '<div class="card stack"><div class="row between"><h2 style="margin:0">' + (cl ? 'Choose your KOMs' : 'Shortlist') + (S.slOpen ? ' <button class="link small" data-a="sl-toggle">Close</button>' : '') + '</h2><span class="row" style="gap:8px"><span class="small muted">' + picked.length + (lim ? ' of ' + lim : '') + ' chosen</span>' + (cl || !isAdmin() ? '' : btn(I('plus', 'sm') + 'Add from the directory', 'sl-open', { cid: c.id }, 'sm')) + '</span></div>' +
+    (all.length > 1 ? '<p class="small muted" style="margin:0">Each KOM you choose visits ' + all.map(b => esc(brandOf(c, b.id))).join(' and ') + ', with a reel for each.</p>' : '') +
+    (cl && lim ? '<p class="small muted" style="margin:0">Your package includes ' + lim + ' KOM' + (lim === 1 ? '' : 's') + '. ' + (picked.length >= lim ? 'You have chosen them all. To change one, unselect her first.' : 'Choose ' + (lim - picked.length) + ' more.') + '</p>' : '') +
+    (list.length ? '<div class="kgrid">' + list.map(z => { const kd = kdir(z.kid) || { name: '?' }, on = z.state === 'picked', busy = on && kd5(c, z.kid).some(v => v.status !== 'cancelled');
+      return '<div class="kpick' + (on ? ' on' : '') + '"><div><b>' + esc(kd.name) + '</b><br><span class="small">' + komLinks(kd) + '</span>' + (kd.followers ? '<br><span class="small muted">' + esc(kd.followers) + ' followers</span>' : '') + (kd.collab ? '<br><span class="small muted">' + esc(kd.collab) + '</span>' : '') + '</div><div class="row" style="gap:6px">' + (on ? '<span class="pill ok">' + I('tick', 'sm') + 'Chosen</span>' : '') + (busy && cl ? '<span class="small muted">Visits booked</span>' : '<button class="btn ' + (on ? 'quiet' : '') + ' sm" data-a="sl-pick" data-kid="' + z.kid + '" data-cid="' + c.id + '" data-on="' + (on ? '' : '1') + '"' + (!on && cl && !open ? ' disabled' : '') + '>' + (on ? 'Unselect' : cl ? 'Choose' : 'Choose for the client') + '</button>') + (cl || !isAdmin() ? '' : '<button class="iconbtn sm" data-a="sl-del" data-kid="' + z.kid + '" data-cid="' + c.id + '" aria-label="Take off the shortlist">' + I('x', 'sm') + '</button>') + '</div></div>'; }).join('') + '</div>' : '<p class="small muted" style="margin:0">' + (cl ? 'Gioia is preparing your shortlist.' : 'Add KOMs from the directory. The client then chooses up to ' + (lim || 'the number in the package') + '.') + '</p>') + '</div>';
+  h += engageCard(c, brands);
+  // the chosen KOMs, with their visits and reels
+  h += '<div class="row between" style="margin:18px 0 8px"><h2 style="margin:0">Visits and reels</h2><span class="row" style="gap:12px"><button class="link small" data-a="kc-all" data-open="1">Open all</button><button class="link small" data-a="kc-all">Close all</button></span></div>';
+  const rank = z => { const rs = keys.map(svc => komEng(c, z.kid, svc).reel.status), ev = kd5(c, z.kid); return rs.includes('review') ? 0 : ev.some(e => ['proposed', 'counter'].includes(e.status)) ? 1 : ev.some(e => e.status === 'confirmed' && e.date >= TODAY) ? 2 : rs.every(r => r === 'posted') ? 5 : ev.some(e => e.status === 'asking') ? 3 : 4; };
+  const order = picked.slice().sort((a, b) => rank(a) - rank(b) || ((kdir(a.kid) || {}).name || '').localeCompare((kdir(b.kid) || {}).name || ''));
+  h += order.length ? order.map(z => komCard(c, z.kid, brands)).join('') : '<p class="muted">' + (cl ? 'Once you choose your KOMs, their visits and reels show here.' : 'No KOMs chosen yet.') + '</p>';
+  const loose = (c.events || []).filter(e => !e.kid);
+  if (loose.length && !cl) h += '<div class="card stack"><h3 style="margin:0">Other visits</h3>' + loose.map(e => '<div class="row between"><span>' + esc(e.kom) + ' · ' + vwhen(e) + '</span>' + vpill(e) + '</div>').join('') + '</div>';
+  return h;
+}
+// the directory: every KOM Gioia works with, with filters
+const KCOLLAB = [['Sponsorship', 'Sponsorships'], ['Giveaway', 'Product giveaway'], ['Affiliate', 'Affiliate'], ['Content', 'Content creation']];
+const kFollow = v => { const m = String(v || '').replace(/,/g, '').match(/([\d.]+)\s*(k)?/i); return m ? Math.round(parseFloat(m[1]) * (m[2] ? 1000 : 1)) : 0; };
+function komsPage() {
+  const F = S.kf || (S.kf = { col: [], camp: '', tt: false, ph: false, size: '', sort: 'name' }), q = (S.kq || '').toLowerCase(), all = S.koms || [];
+  const camps = cAll().filter(c => c.kom), onIn = (id, c) => (c.kom.list || []).some(z => z.kid === id), picked = (id, c) => (c.kom.list || []).some(z => z.kid === id && z.state === 'picked');
+  const SIZES = [['', 'Any size'], ['nano', 'Under 1k'], ['micro', '1k to 10k'], ['mid', '10k to 50k'], ['big', '50k and more'], ['none', 'Not known']];
+  const inSize = k => { const n = kFollow(k.followers); return !F.size || (F.size === 'none' ? !n : F.size === 'nano' ? n > 0 && n < 1000 : F.size === 'micro' ? n >= 1000 && n < 10000 : F.size === 'mid' ? n >= 10000 && n < 50000 : n >= 50000); };
+  const inCamp = k => { if (!F.camp) return true; if (F.camp === 'free') return !camps.some(c => onIn(k.id, c)); const c = camps.find(z => z.id === F.camp.slice(2)); return !!c && (F.camp[0] === 'p' ? picked(k.id, c) : onIn(k.id, c)); };
+  let list = all.filter(k => (!q || [k.name, k.ig, k.tiktok, k.collab, k.phone, k.member].join(' ').toLowerCase().includes(q)) && F.col.every(w => new RegExp(w, 'i').test(k.collab || '')) && (!F.tt || k.tiktok) && (!F.ph || k.phone) && inSize(k) && inCamp(k));
+  if (F.sort === 'followers') list = list.slice().sort((a, b) => kFollow(b.followers) - kFollow(a.followers));
+  const on = id => camps.filter(c => picked(id, c)).map(c => c.company + ' · ' + pname(c)), n = F.col.length + (F.camp ? 1 : 0) + (F.tt ? 1 : 0) + (F.ph ? 1 : 0) + (F.size ? 1 : 0);
+  const chip = (lab, a, d, on2) => '<button class="fchip" data-a="' + a + '"' + Object.keys(d).map(k => ' data-' + k + '="' + esc(d[k]) + '"').join('') + ' aria-pressed="' + !!on2 + '">' + esc(lab) + '</button>';
+  return '<div class="row between"><div><h1>KOMs</h1><p class="muted" style="margin:4px 0 0">' + all.length + ' KOMs in the directory. Add them to a project\'s shortlist from the project\'s KOMs tab.</p></div><span class="row" style="gap:8px">' + (isAdmin() ? btn(I('send', 'sm') + 'Message templates', 'km-open', {}, 'ghost') : '') + btn(I('plus', 'sm') + 'Add a KOM', 'kom-edit', {}) + '</span></div>' +
+    '<div class="card stack"><div class="row" style="gap:10px;flex-wrap:wrap"><div class="search" style="flex:1;min-width:220px;max-width:360px">' + I('search') + '<input id="kq" type="search" placeholder="Search name, handle, phone…" value="' + esc(S.kq || '') + '" aria-label="Search KOMs"></div>' +
+    '<select data-kfsel="camp" aria-label="Campaign" style="width:auto"><option value="">Any campaign</option><option value="free"' + (F.camp === 'free' ? ' selected' : '') + '>Not on any shortlist</option>' + camps.map(c => '<option value="p:' + c.id + '"' + (F.camp === 'p:' + c.id ? ' selected' : '') + '>Chosen for ' + esc(c.company + ' · ' + pname(c)) + '</option><option value="s:' + c.id + '"' + (F.camp === 's:' + c.id ? ' selected' : '') + '>On the shortlist of ' + esc(c.company + ' · ' + pname(c)) + '</option>').join('') + '</select>' +
+    '<select data-kfsel="size" aria-label="Followers" style="width:auto">' + SIZES.map(([v, l]) => '<option value="' + v + '"' + (F.size === v ? ' selected' : '') + '>' + (v ? 'Followers: ' : '') + l + '</option>').join('') + '</select>' +
+    '<select data-kfsel="sort" aria-label="Sort" style="width:auto"><option value="name">Sort by name</option><option value="followers"' + (F.sort === 'followers' ? ' selected' : '') + '>Most followers first</option></select></div>' +
+    '<div class="chips"><span class="small muted" style="align-self:center">Open to:</span>' + KCOLLAB.map(([w, l]) => chip(l, 'kf-col', { w }, F.col.includes(w))).join('') + '<span style="width:10px"></span>' + chip('Has TikTok', 'kf-tog', { k: 'tt' }, F.tt) + chip('Has phone', 'kf-tog', { k: 'ph' }, F.ph) + (n ? '<button class="link small" data-a="kf-clear">Clear filters</button>' : '') + '</div>' +
+    '<p class="small muted" style="margin:0">' + (list.length === all.length ? 'Showing all ' + all.length : 'Showing ' + list.length + ' of ' + all.length) + '</p>' +
+    '<div class="tscroll"><table class="tbl"><thead><tr><th>Name</th><th>Instagram · TikTok</th><th>Followers</th><th>Collaboration</th><th>Phone</th><th>Chosen for</th></tr></thead><tbody>' +
+    list.map(k => '<tr class="clickrow" data-a="kom-edit" data-id="' + k.id + '"><td><b>' + esc(k.name) + '</b>' + (k.member ? '<br><span class="small muted">' + esc(k.member) + '</span>' : '') + '</td><td class="small">' + komLinks(k) + '</td><td class="num">' + esc(k.followers || '') + '</td><td class="small">' + esc(k.collab || '') + '</td><td class="small">' + esc(k.phone || '') + '</td><td class="small">' + esc(on(k.id).join(', ')) + '</td></tr>').join('') + '</tbody></table></div>' + (list.length ? '' : '<p class="muted">No KOMs match.</p>') + '</div>';
+}
+const PAYOPT = [['free', 'Treatments or products (unpaid)'], ['paid', 'A fee, paid after posting'], ['both', 'A fee and treatments or products']];
+function komModals(M) {
+  const wrap = (t, body, a, lab, w) => '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:' + (w || 520) + 'px"><div class="row between"><h2>' + t + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div>' + body + (a ? '<div class="row">' + btn(lab, a) + btn('Cancel', 'close-modal', {}, 'quiet') + '</div>' : '') + '</div></div>';
+  const c = M.cid && cAll().find(z => z.id === M.cid), bl = M.svc && c && kBrands(c).length > 1 ? ' · ' + esc(brandOf(c, M.svc)) : '';
+  if (M.kind === 'kom') { const k = (M.id && kdir(M.id)) || {}, adm = isAdmin(), on = cAll().filter(z => z.kom && (z.kom.list || []).some(y => y.kid === k.id));
+    return wrap(k.id ? esc(k.name) : 'Add a KOM', '<div class="meta">' + field('ko-name', 'Name', k.name || '', 'text', true) + field('ko-member', 'Clinic member no.', k.member || '') + '</div><div class="meta">' + field('ko-ig', 'Instagram handle', k.ig ? '@' + k.ig : '') + field('ko-tiktok', 'TikTok handle', k.tiktok ? '@' + k.tiktok : '') + '</div><div class="meta">' + field('ko-followers', 'Followers', k.followers || '') + field('ko-collab', 'Collaboration (e.g. Sponsorships, Product giveaway)', k.collab || '') + '</div><div class="meta">' + field('ko-phone', 'Phone (for WhatsApp)', k.phone || '') + field('ko-email', 'Email', k.email || '') + '</div>' +
+      (adm ? '<p class="small muted" style="margin:0">' + I('lock', 'sm') + ' Only admins see the fields below.</p><div class="meta">' + field('ko-kids', 'Children', k.kids || '') + field('ko-fits', 'Suits campaigns', k.fits || '') + '</div>' + field('ko-address', 'Gift address', k.address || '') + field('ko-release', 'Photo release signed', k.release || '') + field('ko-notes', 'Notes', k.notes || '', 'area') : '') +
+      (on.length ? '<p class="small muted" style="margin:0">On the shortlist of ' + esc(on.map(z => z.company + ' · ' + pname(z)).join(', ')) + '.</p>' : '') + '<div class="row">' + btn('Save', 'kom-save', { id: k.id || '' }) + btn('Cancel', 'close-modal', {}, 'quiet') + (k.id && adm && !on.length ? btn('Remove from the directory', 'kom-del', { id: k.id }, 'quiet') : '') + '</div>', '', '', 600); }
+  if (M.kind === 'slpick') { const have = new Set(komCfg(c).list.map(z => z.kid)), q = (M.q || '').toLowerCase(), list = (S.koms || []).filter(k => !have.has(k.id) && (!q || [k.name, k.ig, k.collab].join(' ').toLowerCase().includes(q)));
+    return wrap('Add KOMs to the shortlist', '<div class="search">' + I('search') + '<input id="slq" type="search" placeholder="Search" value="' + esc(M.q || '') + '" aria-label="Search"></div><div class="stack" style="gap:4px;max-height:50vh;overflow:auto">' + list.map(k => '<label class="opt"><input type="checkbox" data-slk="' + k.id + '"' + ((M.sel || []).includes(k.id) ? ' checked' : '') + '><span><b>' + esc(k.name) + '</b> <span class="small muted">' + (k.ig ? '@' + esc(k.ig) : '') + (k.followers ? ' · ' + esc(k.followers) : '') + '</span></span></label>').join('') + (list.length ? '' : '<p class="muted small">Everyone in the directory is on this shortlist.</p>') + '</div><p class="small muted" style="margin:0">The client gets an email to choose from the shortlist.</p>', 'sl-add', 'Add to the shortlist'); }
+  if (M.kind === 'kcfg') { const k = komCfg(c), ppl = S.team.filter(z => z.admin || !isVen(z)), bs = kBrands(c), multi = bs.length > 1;
+    const brandBox = b => { const r = k.brands[b.id] || {}, p = 'kc-' + b.id + '-'; return '<div class="kcbrand stack">' + (multi ? '<h3 style="margin:0">' + esc(brandOf(c, b.id)) + '</h3>' : '') + field(p + 'outlets', 'Outlets (one per line)', ((r.outlets && r.outlets.length ? r.outlets : multi ? [] : k.outlets) || []).join('\n'), 'area') + field(p + 'brief', 'Media brief link', r.brief || (multi ? '' : k.brief)) + field(p + 'shoot', 'What to shoot (goes in the confirmation)', r.shoot || (multi ? '' : k.shoot), 'area') + field(p + 'tags', 'Posting rules: tags, collaborators, hashtags', r.tags || (multi ? '' : k.tags), 'area') + '</div>'; };
+    return wrap('Campaign rules · ' + esc(pname(c)), '<div class="meta">' + field('kc-limit', 'KOMs in the package (the client can choose up to)', k.limit || '', 'number') + field('kc-onsite', 'Onsite visits included', k.onsite || '', 'number') + '</div><div class="meta"><div class="field"><label for="kc-manager">Onsite manager (usual)</label><select id="kc-manager"><option value="">Choose on each visit</option>' + ppl.map(z => '<option value="' + z.id + '"' + (z.id === k.manager ? ' selected' : '') + '>' + esc(z.name) + '</option>').join('') + '</select></div>' + field('kc-rounds', 'Rounds of changes per reel', k.rounds, 'number') + '</div>' +
+      '<div class="meta">' + field('kc-reel', 'Draft reel due (days after the visit)', k.reelDays, 'number') + field('kc-post', 'Post within (days after approval)', k.postDays, 'number') + field('kc-ins', 'Ask for insights (days after posting)', k.insDays, 'number') + '</div>' + field('kc-intro', 'About the campaign (goes in her welcome message: what she gets and what we ask of her)', k.intro, 'area') +
+      (bs.length ? bs.map(brandBox).join('') : brandBox({ id: '' })) +
+      '<div class="kcbrand stack"><h3 style="margin:0">Social media engagement</h3><div class="meta">' + field('kc-emin', 'Likes and comments each reel needs', k.engage.min, 'number') + bs.map(b => field('kc-eg-' + b.id, brandOf(c, b.id) + ' reels to reach it', k.engage.goals[b.id] || '', 'number')).join('') + '</div><p class="small muted" style="margin:0">Leave the number of reels empty if the project has no engagement.</p></div>' +
+      (isAdmin() ? '<div class="meta"><div class="field"><label for="kc-pay">KOMs usually receive</label><select id="kc-pay">' + PAYOPT.map(([v, l]) => '<option value="' + v + '"' + (k.pay === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' + field('kc-fee', 'Usual fee per reel (S$)', k.fee || '', 'number') + '</div>' : ''), 'kc-save', 'Save rules', 640); }
+  if (M.kind === 'keng') { const g = komEng(c, M.kid, M.svc), kd = kdir(M.kid) || {};
+    return wrap(esc(kd.name) + bl + ' · what she receives', '<div class="field"><label for="ke-pay">For ' + esc(brandOf(c, M.svc)) + '</label><select id="ke-pay">' + PAYOPT.map(([v, l]) => '<option value="' + v + '"' + (g.pay === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' + field('ke-amount', 'Fee (S$), paid after she posts', g.amount || '', 'number') + field('ke-product', 'Treatments or products', g.product || '') + field('ke-note', 'Note', g.note || '', 'area') + '<p class="small muted" style="margin:0">When she posts, the fee goes into Fees & payouts under her name, for you to pay.</p>', 'ke-save', 'Save'); }
+  if (M.kind === 'krep') { const e = (c.events || []).find(z => z.id === M.id) || {}, r = e.report || {};
+    return wrap('Session report · ' + esc(e.kom), '<p class="small muted" style="margin:0">' + esc(brandOf(c, e.svc)) + ' · ' + vwhen(e) + (e.outlet ? ' · ' + esc(e.outlet) : '') + '</p>' + field('kr-arrived', 'She arrived at', r.arrived || '', 'time') + field('kr-shot', 'What was shot', r.shot || '', 'area') + field('kr-notes', 'How it went (for the team)', r.notes || '', 'area') + field('kr-link', 'Link to photos or footage (optional)', r.link || '') + '<p class="small muted" style="margin:0">Saving marks the visit as done' + (komCfg(c).reelDays && e.film !== false ? ', and her reel is due ' + komCfg(c).reelDays + ' days after the visit' : '') + '.</p>', 'kr-save', 'Save report'); }
+  if (M.kind === 'kd2') { const e = (c.events || []).find(z => z.id === M.id) || {};
+    return wrap('Check the reel with ' + esc(e.kom), '<p class="small muted" style="margin:0">Opens WhatsApp with the message. Then note what she said.</p>' + field('kd-exp', 'She expects to send the draft on', komEng(c, e.kid, e.svc).reel.expected || '', 'date') + field('kd-note', 'What she said (optional)', '', 'text'), 'kd2-send', 'Open WhatsApp and save'); }
+  if (M.kind === 'krtext') { const g = komEng(c, M.kid, M.svc), lab = { draft: ['Draft reel link', 'https://drive.google.com/…'], post: ['Link to her reel', 'https://www.instagram.com/reel/…'] }[M.what] || [];
+    return wrap({ draft: 'Add the draft reel', post: 'She has posted', exp: 'When is the draft expected?', chg: 'Ask for changes' }[M.what] + ' · ' + esc((kdir(M.kid) || {}).name || '') + bl, (M.what === 'exp' ? field('krt-v', 'Expected date of the draft', g.reel.expected || '', 'date') : M.what === 'chg' ? field('krt-v', 'What would you like changed?', '', 'area') + '<p class="small muted" style="margin:0">Round ' + ((g.reel.rounds || []).length + 1) + ' of ' + komCfg(c).rounds + '.</p>' : '<div class="field"><label for="krt-v">' + lab[0] + '</label><input id="krt-v" type="url" placeholder="' + lab[1] + '"></div>') + (M.what === 'draft' ? field('krt-n', 'Note for the client (optional)', '', 'text') : M.what === 'post' ? '<div class="meta">' + field('krt-d', 'Posted on', TODAY, 'date') + field('krt-n', 'Bonus content (stories, highlights, TikTok…)', '', 'text') + '</div>' : ''), 'krt-save', M.what === 'chg' ? 'Send to Gioia' : 'Save'); }
+  if (M.kind === 'krgo') { const k = komCfg(c), g = komEng(c, M.kid, M.svc);
+    return wrap('Tell her to post · ' + esc((kdir(M.kid) || {}).name || '') + bl, field('kgo-d', 'Post on', g.reel.postOn || isoPlus(TODAY, Math.max(1, k.postDays || 1)), 'date') + '<p class="small muted" style="margin:0">Opens WhatsApp with the date and the posting rules.</p>', 'kgo-send', 'Open WhatsApp'); }
+  if (M.kind === 'krins') return wrap('Insights screenshot · ' + esc((kdir(M.kid) || {}).name || '') + bl, '<div class="field"><label for="kin-v">Link to the screenshot (Google Drive or similar)</label><input id="kin-v" type="url" placeholder="https://drive.google.com/…"></div>' + field('kin-n', 'Numbers to note (optional, e.g. views 12.4k, reach 9.8k)', '', 'text') + '<p class="small muted" style="margin:0">The client sees it on the reel.</p>', 'kin-save', 'Save');
+  if (M.kind === 'kvmore') { const e = (c.events || []).find(z => z.id === M.id) || {};
+    return wrap(esc(e.kom) + ' · ' + vwhen(e), '<div class="stack" style="gap:8px">' + btn('Edit the visit', 'ev-open', { id: e.id, cid: c.id }, 'ghost') + (e.status === 'confirmed' ? btn('Mark as done (no report)', 'kv-mark', { id: e.id, cid: c.id, s: 'done' }, 'ghost') : '') + (e.status !== 'hold' ? btn('Put on hold', 'kv-mark', { id: e.id, cid: c.id, s: 'hold' }, 'ghost') : btn('Book it again', 'kv-mark', { id: e.id, cid: c.id, s: 'confirmed' }, 'ghost')) + btn('Cancel the visit', 'kv-mark', { id: e.id, cid: c.id, s: 'cancelled' }, 'ghost') + '</div>', '', ''); }
+  if (M.kind === 'kengage') { const k = komCfg(c), r = (M.id && k.engage.reels.find(z => z.id === M.id)) || {}, bs = kBrands(c), pk = komPicked(c);
+    return wrap(M.id ? 'Update the engagement' : 'Add a brand reel', '<div class="meta"><div class="field"><label for="kg-svc">Brand</label><select id="kg-svc">' + bs.map(b => '<option value="' + b.id + '"' + (b.id === (r.svc || S.kb) ? ' selected' : '') + '>' + esc(brandOf(c, b.id)) + '</option>').join('') + '</select></div>' + field('kg-date', 'Posted on', r.date || TODAY, 'date') + '</div><div class="field"><label for="kg-url">Link to the reel on the brand\'s Instagram</label><input id="kg-url" type="url" value="' + esc(r.url || '') + '" placeholder="https://www.instagram.com/reel/…"></div>' + field('kg-count', 'Likes and comments so far (target ' + k.engage.min + ')', r.count || '', 'number') +
+      '<div class="field"><span class="lab">KOMs who liked and commented</span><div class="kgrid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px">' + pk.map(z => '<label class="opt" style="padding:6px 10px"><input type="checkbox" data-kgk="' + z.kid + '"' + ((r.kids || []).includes(z.kid) ? ' checked' : '') + '><span class="small">' + esc((kdir(z.kid) || {}).name || '') + '</span></label>').join('') + '</div></div>' +
+      '<div class="row">' + btn('Save', 'kg-save') + btn('Cancel', 'close-modal', {}, 'quiet') + (M.id ? btn('Remove', 'kg-del', { id: M.id }, 'quiet') : '') + '</div>', '', '', 600); }
+  return '';
+}
 function liveMsg(c, t, who) {
   const v = t.live || {}, lead = who === 'lead', m = member(lead ? v.lead : v.streamer), cfg = liveCfg(c, t.svc) || { rate: 30, pct: 25 }, L1 = [], ti = tierOf(v.streamer);
   L1.push('Hi' + (m ? ' ' + m.name.split(' ')[0] : '') + '! Here are the details for the ' + t.title + ' live stream 🎥', '');
@@ -2011,6 +2420,7 @@ function openGo(go) {
   if (kind === 'fees') { if (!cl) S.view = 'earnings'; return; }
   if (kind === 'cal') { if (c) S.cid = c.id; if (cl) S.ptab = 'calendar'; else S.view = 'calendar'; return; }
   if (!c) return;
+  if (kind === 'kom') { S.cid = c.id; if (cl) S.ptab = 'koms'; else { S.view = 'client'; S.ctab = 'koms'; } return; }
   const t = tid && c.tasks.find(x => x.id === tid);
   if (kind === 'att' && t && (!cl || canSee(c, t))) { ACT.task({ id: t.id, cid: c.id }); S.focus = 'atts'; return; }
   if (kind === 'ws' && tid) { ACT['open-ws']({ cid: c.id, id: tid, m: 1 }); return; }
@@ -2032,9 +2442,11 @@ function noteGo(e) {
     if (has(/payment details/i)) return adm ? to('team') : to('earnings');
     if (has(/welcome email| is now (an admin|a vendor|a team member)|profile photo/i)) return to(adm ? 'team' : 'mytasks');
     if (has(/step template/i)) return to('templates');
+    if (has(/KOM directory|KOMs into the directory/i)) return to('koms');
     if (has(/reminder settings|daily reminders/i)) return to(adm ? 'settings' : 'mytasks');
     return to(fee ? 'earnings' : 'mytasks');
   }
+  if (e.kom || (e.cal && komOn(c)) || has(/^reminder: (kom visit|check the reel)/i) && komOn(c)) { S.cid = c.id; return tab('koms', 'koms'); }
   if (e.cal || has(/^(proposed (a time|\d+ times) for a visit|booked a visit|confirmed the visit|updated the visit|removed the visit)/i)) { S.cid = c.id; if (cl) S.ptab = 'calendar'; else to('calendar'); return; }
   S.cid = c.id; if (!cl) S.view = 'client';
   // a deleted task: the project's Recently deleted list, where it can be recovered
@@ -2230,6 +2642,8 @@ function render() {
   if (S.modal && S.modal.kind === 'link') overlay += linkDrawer();
   if (S.modal && S.modal.kind === 'exp') overlay += expModal(S.modal);
   if (S.modal && S.modal.kind === 'ev') overlay += evModal(S.modal);
+  if (S.modal && S.modal.kind === 'kmsg') overlay += kmEditor(S.modal);
+  if (S.modal && ['kom', 'slpick', 'kcfg', 'keng', 'krep', 'kd2', 'krtext', 'kvmore', 'kengage', 'krgo', 'krins'].includes(S.modal.kind)) overlay += komModals(S.modal);
   if (S.modal && S.modal.kind === 'svr') overlay += '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:520px"><h2>Rename this service</h2><p class="small muted" style="margin:0">For this project only. The quotation, invoices and portal show the new name. Task names stay as they are; rename those on each task.</p>' + field('svr-name', 'Service name', S.modal.name) + '<div class="row">' + btn('Save', 'svr-save') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>';
   if (S.modal && S.modal.kind === 'rt') { const M = S.modal, c = cAll().find(x => x.id === M.cid); overlay += '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:480px"><h2>Change start month or length</h2><p class="small muted" style="margin:0">For a project entered with the wrong first month or number of months. Invoices and work keep their month numbers and move to the new calendar months. Unsent invoices and untouched work after the new end are removed.</p><div class="meta">' + field('rt-start', 'First month', M.start, 'month') + field('rt-months', 'Length (months)', String(M.months), 'number') + '</div><p class="small" style="margin:0">Now: ' + esc(mName(c, 1)) + ' to ' + esc(mName(c, c.quote.months)) + ', ' + c.quote.months + ' month' + (c.quote.months === 1 ? '' : 's') + '.</p><div class="row">' + btn('Save', 'rt-save') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>'; }
   if (S.modal && S.modal.kind === 'qi') { const M = S.modal, lines = M.lines, opts = S.clients.filter(c => c.quote.status === 'accepted').sort((a, b) => (a.company + pname(a)).localeCompare(b.company + pname(b))), sub = lines.reduce((a, l) => a + (+l.amount || 0), 0), rate = 9, gstAmt = M.gst === 'excl' ? Math.round(sub * rate) / 100 : M.gst === 'incl' ? Math.round(sub * rate / (100 + rate) * 100) / 100 : 0, total = M.gst === 'excl' ? sub + gstAmt : sub;
@@ -2245,7 +2659,10 @@ function render() {
       (M.fees.length ? '<div class="field"><label for="qi-frule">When the fees are owed</label><select id="qi-frule"><option value="inv"' + (M.frule !== 'now' ? ' selected' : '') + '>When this invoice is paid</option><option value="now"' + (M.frule === 'now' ? ' selected' : '') + '>Straight away</option></select></div>' + (() => { const ft = M.fees.reduce((a, f) => a + (+f.amount || 0), 0); return ft ? '<p class="small muted" style="margin:0">Fees ' + sm2(ft) + ' · Gioia keeps ' + sm2((M.gst === 'excl' ? sub : sub - gstAmt) - ft) + ' (before GST)</p>' : ''; })() : '') +
       '<div class="meta">' + field('qi-date', 'Invoice date', M.date, 'date') + field('qi-due', 'Due date (leave empty for on receipt)', M.due || '', 'date') + field('qi-acc', 'Accounting month (which month\'s P&L it counts in)', M.acc || String(M.date || TODAY).slice(0, 7), 'month') + '</div>' + field('qi-note', 'Note on the invoice (optional)', M.note || '', 'area') +
       '<div class="row">' + btn(M.id ? 'Save' : 'Create invoice', 'qi-save') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>'; }
-  if (S.modal && S.modal.kind === 'evc') { const c = cAll().find(x => x.id === S.modal.cid), e = c && (c.events || []).find(z => z.id === S.modal.id); overlay += '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:460px"><h2>Suggest another time</h2><p class="small muted" style="margin:0">' + (e ? 'For the visit by ' + esc(e.kom) + (e.outlet ? ' at ' + esc(e.outlet) : '') + '. ' : '') + 'Gioia will check it with the KOM and confirm, or offer other times.</p><div class="row" style="gap:8px;flex-wrap:nowrap"><input type="date" id="evc-d" aria-label="Date" min="' + TODAY + '"><input type="time" id="evc-t" aria-label="Time" style="width:130px"></div>' + field('evc-n', 'Note (optional)', '', 'area') + '<div class="row">' + btn('Send to Gioia', 'ev-counter') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>'; }
+  if (S.modal && S.modal.kind === 'evc') { const c = cAll().find(x => x.id === S.modal.cid), e = c && (c.events || []).find(z => z.id === S.modal.id), outs = c && komOn(c) && e ? kRules(c, e.svc).outlets : [];
+    overlay += '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:480px"><h2>Suggest another time</h2><p class="small muted" style="margin:0">' + (e ? 'For the visit by ' + esc(e.kom) + (komOn(c) && kBrands(c).length > 1 ? ' at ' + esc(brandOf(c, e.svc)) : e.outlet ? ' at ' + esc(e.outlet) : '') + '. ' : '') + 'Gioia will check it with the KOM and confirm, or offer other times.</p><div class="row" style="gap:8px;flex-wrap:nowrap"><input type="date" id="evc-d" aria-label="Date" min="' + TODAY + '"><input type="time" id="evc-t" aria-label="Time" style="width:130px"></div>' +
+      (outs.length ? '<div class="field"><label for="evc-o">Outlet</label><select id="evc-o">' + outs.map(o => '<option' + (o === (e.outlet || '') ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + (e.outlet && !outs.includes(e.outlet) ? '<option selected>' + esc(e.outlet) + '</option>' : '') + '<option value=""' + (!e.outlet ? ' selected' : '') + '>Any outlet</option></select></div>' : komOn(c) ? field('evc-o', 'Outlet', e ? e.outlet || '' : '') : '') +
+      field('evc-n', 'Note (optional)', '', 'area') + '<div class="row">' + btn('Send to Gioia', 'ev-counter') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>'; }
   if (S.modal && S.modal.kind === 'inote') overlay += '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:520px"><h2>Note on invoice ' + esc(S.modal.no) + '</h2><p class="small muted" style="margin:0">Printed on the invoice. The client sees it too.</p>' + field('in-note', 'Note', S.modal.note, 'area') + '<div class="row">' + btn('Save', 'inote-save') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>';
   if (S.modal && S.modal.kind === 'calsub') overlay += calSubModal(S.modal);
   if (S.modal && ['num', 'undo', 'parts', 'delacct', 'qdel', 'qcancel', 'payout', 'export', 'pay', 'depuse', 'deprefund', 'tmd', 'ptpl', 'ptapply', 'ptsave', 'tdel', 'rfee', 'bank', 'billnew', 'billpay', 'billquery', 'photo', 'remcfg', 'tpost', 'logo', 'nudge', 'a2hs'].includes(S.modal.kind)) overlay += smallModal(S.modal);
@@ -2281,7 +2698,9 @@ window.addEventListener('popstate', e => { const st = e.state; if (!st || !st.ap
 /* a short walkthrough the first time a client opens their portal; it can be replayed from the profile menu */
 const TOURS = {
   portal: [
-    ['[data-t="overview"]', 'Start here', 'Anything waiting for you, such as a draft to send or work to approve, shows on your Overview, with a count beside it.'],
+    ['.projbar', 'Your projects', 'Your projects with us are along the top, with a count of what is waiting in each. Tap one to see it. On Overview, All projects shows everything together.'],
+    ['[data-t="overview"]', 'Start here', 'Anything waiting for you, such as a draft to send or work to approve, shows on your Overview, with a count beside it. If you have more than one project with us, it covers all of them.'],
+    ['[data-t="koms"]', 'KOMs', 'Choose your KOMs from the shortlist we prepare, confirm their visit times, and review each reel before she posts it.'],
     ['[data-t="calendar"]', 'Calendar', 'When your content goes live, your due dates, live streams and any visits. Tap a label at the top to hide or show it, and if you have more than one project, choose one or all. If we propose visit times, tap Confirm on the one that suits you, or suggest another time if none work. You can also add it to your Google Calendar.'],
     ['[data-t="workspaces"]', 'Deliverables', 'Deliverables are grouped by service, one set for every month.'],
     ['[data-t="tasks"]', 'Tasks', 'Every task and where it stands. Open one to review, approve, ask for changes, comment or upload files.'],
@@ -2296,6 +2715,7 @@ const TOURS = {
     ['[data-v="mytasks"]', 'My tasks', 'Everything assigned to you across all projects, with due dates. Start here each day. The number shows what is waiting on you.'],
     ['[data-v="clients"]', 'Clients', 'The projects you are working on. Open one to see its deliverables, tasks and files.'],
     ['[data-v="calendar"]', 'Calendar', 'Posting dates, deadlines, live streams and visits across your projects. Click a label at the top to hide or show it. Set a task\'s Goes live date to put it here. If a client suggests another visit time, it waits at the top for you to confirm. You can add it to your Google Calendar too.'],
+    ['[data-v="koms"]', 'KOMs', 'The KOM directory. On a project\'s KOMs tab you run each visit step by step, with WhatsApp buttons for every message to the KOM.'],
     ['[data-v="earnings"]', 'Fees & payouts', 'Your fees for each task or month, what you have earned, and where you send Gioia your invoice to get paid.'],
     ['[data-v="files"]', 'Files', 'Files for your projects, sorted into folders.'],
     ['[data-v="templates"]', 'Templates', 'Saved step lists for work that passes back and forth with the client, such as articles, and ready-made preparation task lists.'],
@@ -2641,7 +3061,7 @@ function adopt(st) {
   const goQ = new URLSearchParams(location.search).get('go'); let go = goQ; try { if (goQ) sessionStorage.setItem('go', goQ); else go = sessionStorage.getItem('go'); } catch (e) {}
   if (D.me && ['admin', 'team', 'client'].includes(D.me.role) && go && !S.goDone) { S.goDone = true; try { sessionStorage.removeItem('go'); history.replaceState(history.state, '', location.pathname); } catch (e) {} setTimeout(() => { openGo(go); render(); }, 0); }
   if (!D.me || !['admin', 'team', 'client'].includes(D.me.role)) return;
-  S.brand = D.brand; S.team = D.team || []; S.catalogue = D.catalogue || []; S.allClients = D.clients || []; S.clients = S.allClients.filter(c => !c.oneoff); S.allAccounts = D.accounts || []; S.accounts = S.allAccounts.filter(a => !a.oneoff); S.payouts = D.payouts || []; S.fees = D.fees || []; S.feed = (D.feed || []).map(e => personal(e)); S.nextQuote = D.nextQuote || 0; S.invFormat = D.invFormat || ''; S.templates = D.templates || []; S.prepTemplates = D.prepTemplates || []; S.bills = D.bills || []; S.bizexp = D.bizexp || []; S.tiers = D.tiers || []; S.myBank = D.myBank || null; S.myPay = D.myPay || '';
+  S.brand = D.brand; S.team = D.team || []; S.catalogue = D.catalogue || []; S.allClients = D.clients || []; S.clients = S.allClients.filter(c => !c.oneoff); S.allAccounts = D.accounts || []; S.accounts = S.allAccounts.filter(a => !a.oneoff); S.payouts = D.payouts || []; S.fees = D.fees || []; S.feed = (D.feed || []).map(e => personal(e)); S.nextQuote = D.nextQuote || 0; S.invFormat = D.invFormat || ''; S.templates = D.templates || []; S.prepTemplates = D.prepTemplates || []; S.bills = D.bills || []; S.bizexp = D.bizexp || []; S.tiers = D.tiers || []; S.koms = D.koms || []; S.komMsgs = D.komMsgs || {}; S.myBank = D.myBank || null; S.myPay = D.myPay || '';
   cAll().forEach(c => { c.adhoc = c.adhoc || []; c.extra = c.extra || []; c.files = c.files || []; c.tasks.forEach(t => { t.desc = t.desc || ''; t.due = t.due || ''; t.history = t.history || []; t.comments = t.comments || []; t.files = t.files || []; }); });
   if (/signin=failed/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) {}
   S.role = D.me.role === 'client' ? 'client' : 'admin'; S.me = D.me.id || '';
@@ -2816,12 +3236,14 @@ const ACT = {
   'ev-new'(d) { if (S.role === 'client') return 'skip'; const f = S.calC || '', ok = S.clients.filter(c => c.hasVisits && (!f || (f.startsWith('p:') ? c.id === f.slice(2) : c.aid === f.slice(2)))); if (!ok.length) { toast('No project has a service with visits. Tick "Includes visits" on the service in the Service catalogue.'); return 'skip'; } const cid = d.cid || (ok.some(c => c.id === S.cid) && S.view === 'client' && S.cid) || ok[0].id; S.modal = { kind: 'ev', cid, fixed: !!d.cid, date: d.date || '' }; },
   'ev-open'(d) { S.modal = { kind: 'ev', cid: d.cid, id: d.id, fixed: true }; },
   'ev-counter-open'(d) { S.modal = { kind: 'evc', cid: d.cid, id: d.id }; },
-  async 'ev-counter'() { const M = S.modal, r = await api('ev-counter', { id: M.id, date: val('evc-d'), time: val('evc-t'), note: val('evc-n') }, { cid: M.cid, msg: 'Sent. Gioia will confirm the time with the KOM.' }); if (r) S.modal = null; },
+  async 'ev-counter'() { const M = S.modal, o = document.getElementById('evc-o'), r = await api('ev-counter', { id: M.id, date: val('evc-d'), time: val('evc-t'), outlet: o ? o.value : undefined, note: val('evc-n') }, { cid: M.cid, msg: 'Sent. Gioia will confirm the time with the KOM.' }); if (r) S.modal = null; },
   'ev-st'(d) { evSync(); S.modal.status = d.s; if (d.s === 'confirmed') S.modal.slots = S.modal.slots.slice(0, 1); },
   'ev-slot-add'() { evSync(); S.modal.slots.push({ date: '', time: '' }); },
   'ev-slot-del'(d) { evSync(); S.modal.slots.splice(+d.i, 1); },
-  async 'ev-save'() { const M = evSync(), c = cAll().find(x => x.id === M.cid), e = M.id && c ? (c.events || []).find(z => z.id === M.id) : null, prop = M.status ? M.status === 'proposed' : e ? e.status === 'proposed' : false;
-    const r = await api('ev-save', { id: M.id || '', kom: M.kom, outlet: M.outlet, attendee: M.att, manager: M.manager || '', note: M.note, status: prop ? 'proposed' : 'confirmed', slots: M.slots.filter(z => z.date) }, { cid: M.cid, msg: M.id ? 'Visit saved.' : prop ? 'Times sent to the client to confirm.' : 'Visit added to the calendar.' }); if (r) S.modal = null; },
+  async 'ev-save'() { const M = evSync(), c = cAll().find(x => x.id === M.cid), e = M.id && c ? (c.events || []).find(z => z.id === M.id) : null, st = M.status || (e ? (e.status === 'counter' ? 'proposed' : ['proposed', 'asking'].includes(e.status) ? e.status : 'confirmed') : 'confirmed'), prop = st === 'proposed';
+    if (komOn(c) && !M.kid && !(e && e.kid)) { toast('Choose the KOM.'); return; }
+    if (st === 'asking' && komOn(c) && !M.month && !(e && e.month)) M.month = TODAY.slice(0, 7);
+    const r = await api('ev-save', { id: M.id || '', kid: komOn(c) ? M.kid || (e && e.kid) || '' : '', svc: M.svc || (e && e.svc) || '', month: M.month || (e && e.month) || '', film: M.film !== undefined ? M.film : !(e && e.film === false), treatment: M.treatment || '', end: M.end || '', kom: M.kom, outlet: M.outlet, attendee: M.att, manager: M.manager || '', note: M.note, status: st, slots: M.slots.filter(z => z.date) }, { cid: M.cid, msg: st === 'asking' ? 'Visit started. Send her a WhatsApp to ask for her times.' : M.id && !(e && e.status === 'asking') ? 'Visit saved.' : prop ? 'Times sent to the client to confirm.' : 'Visit added to the calendar.' }); if (r) S.modal = null; },
   async 'ev-confirm'(d) { const r = await api('ev-confirm', { id: d.id }, { cid: d.cid, msg: 'Visit confirmed. It is on the calendar.' }); if (r) S.modal = null; },
   async 'ev-del'(d) { const r = await api('ev-del', { id: d.id }, { cid: d.cid, msg: 'Visit removed.' }); if (r) S.modal = null; },
   async 'cal-sub'(d) { S.modal = { kind: 'calsub', tok: d.renew ? '' : (S.modal && S.modal.tok) || '' }; render(); const r = await api('cal-link', { renew: !!d.renew }, { quiet: true }); if (r && r.out && S.modal && S.modal.kind === 'calsub') S.modal.tok = r.out.tok; if (d.renew) toast('New link made. The old one no longer works.'); },
@@ -2954,6 +3376,74 @@ const ACT = {
     await api('live-save', { id: d.id, f }, { msg: 'Session saved.' });
   },
   async 'live-promo'(d) { await api('live-save', { id: d.id, f: { promo: val('lv-promo') } }, { msg: 'Promotion saved. Gioia will see it.' }); },
+  // KOMs
+  'kom-edit'(d) { S.modal = { kind: 'kom', id: d.id || '' }; },
+  async 'kom-save'(d) { const g = id => val(id), k = { id: d.id || '', name: g('ko-name'), member: g('ko-member'), ig: g('ko-ig'), tiktok: g('ko-tiktok'), followers: g('ko-followers'), collab: g('ko-collab'), phone: g('ko-phone'), email: g('ko-email'), release: g('ko-release') };
+    if (isAdmin()) ['kids', 'fits', 'address', 'notes'].forEach(f => { k[f] = g('ko-' + f); });
+    const r = await api('kom-save', { kom: k }, { msg: 'Saved.' }); if (r) S.modal = null; },
+  async 'kom-del'(d) { if (!confirm('Remove this KOM from the directory?')) return 'skip'; const r = await api('kom-del', { id: d.id }, { msg: 'Removed.' }); if (r) S.modal = null; },
+  'sl-open'(d) { S.modal = { kind: 'slpick', cid: d.cid, sel: [], q: '' }; },
+  async 'sl-add'() { komSlSync(); const M = S.modal; if (!M.sel.length) { toast('Tick the KOMs to add.'); return 'skip'; } const r = await api('sl-add', { ids: M.sel }, { cid: M.cid, msg: M.sel.length + ' added to the shortlist. The client gets an email to choose.' }); if (r) S.modal = null; },
+  'sl-pick'(d) { return api('sl-pick', { kid: d.kid, on: !!d.on }, { cid: d.cid, msg: d.on ? 'Chosen.' : 'Unselected.' }); },
+  async 'sl-del'(d) { if (!confirm('Take her off the shortlist?')) return 'skip'; return api('sl-del', { kid: d.kid }, { cid: d.cid, msg: 'Taken off the shortlist.' }); },
+  'kc-open'(d) { S.modal = { kind: 'kcfg', cid: d.cid }; },
+  async 'kc-save'() { const M = S.modal, g = id => val(id), c = cAll().find(z => z.id === M.cid), bs = kBrands(c), cfg = { intro: g('kc-intro'), insDays: g('kc-ins'), limit: g('kc-limit'), onsite: g('kc-onsite'), manager: g('kc-manager'), reelDays: g('kc-reel'), rounds: g('kc-rounds'), postDays: g('kc-post') };
+    if (bs.length) { cfg.brands = {}; bs.forEach(b => { const p = 'kc-' + b.id + '-'; cfg.brands[b.id] = { outlets: g(p + 'outlets'), brief: g(p + 'brief'), shoot: g(p + 'shoot'), tags: g(p + 'tags') }; }); } else { const p = 'kc--'; Object.assign(cfg, { outlets: g(p + 'outlets'), brief: g(p + 'brief'), shoot: g(p + 'shoot'), tags: g(p + 'tags') }); }
+    cfg.engage = { min: g('kc-emin'), goals: {} }; bs.forEach(b => { cfg.engage.goals[b.id] = g('kc-eg-' + b.id); });
+    const old = komCfg(c); cfg.pay = isAdmin() ? g('kc-pay') : old.pay; cfg.fee = isAdmin() ? g('kc-fee') : old.fee;
+    const r = await api('kcfg-save', { cfg }, { cid: M.cid, msg: 'Campaign rules saved.' }); if (r) S.modal = null; },
+  'ke-open'(d) { S.modal = { kind: 'keng', cid: d.cid, kid: d.kid, svc: d.svc || '' }; },
+  async 'ke-save'() { const M = S.modal, r = await api('eng-save', { kid: M.kid, svc: M.svc, f: { pay: val('ke-pay'), amount: val('ke-amount'), product: val('ke-product'), note: val('ke-note') } }, { cid: M.cid, msg: 'Saved.' }); if (r) S.modal = null; },
+  'kv-new'(d) { S.modal = { kind: 'ev', cid: d.cid, fixed: true, kid: d.kid, svc: d.svc || '', status: 'asking' }; },
+  'kb-set'(d) { S.kb = d.v || ''; },
+  'kv-goto'(d) { S.cid = d.cid; S.view = 'client'; S.ctab = 'koms'; S.kOpen = { [d.kid]: true }; setTimeout(() => { const el = document.querySelector('.khead[data-kid="' + d.kid + '"]'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); },
+  'pb-all'() { S.pall = true; },
+  'pb-go'(d) { const p = S.clients.find(z => z.id === d.cid); if (!p) return 'skip'; S.cid = p.id; S.pall = false; S.moreOpen = false; S.tid = '';
+    if (!hasAccess(p)) S.ptab = 'proposal'; else if (S.ptab === 'koms' && !komOn(p)) S.ptab = 'overview'; else if (['task', 'renewal'].includes(S.ptab)) S.ptab = 'overview'; },
+  'p-go'(d) { if (d.cid) S.cid = d.cid; S.ptab = d.t || 'overview'; S.moreOpen = false; const mn = document.querySelector('.main'); if (mn) mn.scrollTop = 0; window.scrollTo(0, 0); },
+  'kabout-tog'() { S.kAbout = !S.kAbout; },
+  'kf-col'(d) { const F = S.kf; F.col = F.col.includes(d.w) ? F.col.filter(z => z !== d.w) : F.col.concat([d.w]); },
+  'kf-tog'(d) { S.kf[d.k] = !S.kf[d.k]; },
+  'kf-clear'() { S.kf = null; S.kq = ''; },
+  'kc-tog'(d) { const o = S.kOpen || (S.kOpen = {}); o[d.kid] = !o[d.kid]; },
+  'kc-all'(d) { S.kOpen = {}; if (d.open) komPicked(client()).forEach(z => { S.kOpen[z.kid] = true; }); },
+  'kg-open'(d) { S.modal = { kind: 'kengage', cid: d.cid, id: d.id || '' }; },
+  async 'kg-save'() { const M = S.modal, kids = [...document.querySelectorAll('[data-kgk]')].filter(el => el.checked).map(el => el.dataset.kgk); const r = await api('eng-post', { id: M.id || '', f: { svc: val('kg-svc'), url: val('kg-url'), date: val('kg-date'), count: val('kg-count'), kids } }, { cid: M.cid, msg: 'Saved.' }); if (r) S.modal = null; },
+  async 'kg-del'(d) { if (!confirm('Remove this reel from the engagement list?')) return 'skip'; const r = await api('eng-post', { id: d.id, del: true }, { cid: S.modal.cid, msg: 'Removed.' }); if (r) S.modal = null; },
+  async 'kv-wa'(d) { const c = cAll().find(z => z.id === d.cid), e = c && (c.events || []).find(z => z.id === d.id); if (!e) return 'skip'; const kd = kdir(e.kid) || {};
+    await waTo(kd.phone, komMsg(c, e, d.step), kd.name || e.kom); await api('ev-sent', { id: e.id, step: d.step }, { cid: c.id, quiet: true }); },
+  'kv-d2'(d) { S.modal = { kind: 'kd2', cid: d.cid, id: d.id }; },
+  async 'kd2-send'() { const M = S.modal, c = cAll().find(z => z.id === M.cid), e = (c.events || []).find(z => z.id === M.id), kd = kdir(e.kid) || {};
+    await waTo(kd.phone, komMsg(c, e, 'd2'), kd.name); const r = await api('ev-sent', { id: e.id, step: 'd2', expected: val('kd-exp'), note: val('kd-note') }, { cid: c.id, msg: 'Saved.' }); if (r) S.modal = null; },
+  'kv-report'(d) { S.modal = { kind: 'krep', cid: d.cid, id: d.id }; },
+  async 'kr-save'() { const M = S.modal, r = await api('ev-report', { id: M.id, r: { arrived: val('kr-arrived'), shot: val('kr-shot'), notes: val('kr-notes'), link: val('kr-link') } }, { cid: M.cid, msg: 'Report saved. The visit is done.' }); if (r) S.modal = null; },
+  'kv-more'(d) { S.modal = { kind: 'kvmore', cid: d.cid, id: d.id }; },
+  async 'kv-mark'(d) { if (d.s === 'cancelled' && !confirm('Cancel this visit?')) return 'skip'; const r = await api('ev-mark', { id: d.id, status: d.s }, { cid: d.cid, msg: { done: 'Marked as done.', hold: 'On hold.', cancelled: 'Visit cancelled.', confirmed: 'Booked again.' }[d.s] }); if (r) S.modal = null; },
+  'kv-showc'() { S.showCancelled = !S.showCancelled; },
+  'sl-toggle'() { S.slOpen = !S.slOpen; },
+  'kr-draft'(d) { S.modal = { kind: 'krtext', what: 'draft', cid: d.cid, kid: d.kid, svc: d.svc || '' }; },
+  'kr-post'(d) { S.modal = { kind: 'krtext', what: 'post', cid: d.cid, kid: d.kid, svc: d.svc || '' }; },
+  'kr-exp'(d) { S.modal = { kind: 'krtext', what: 'exp', cid: d.cid, kid: d.kid, svc: d.svc || '' }; },
+  'kr-chg'(d) { S.modal = { kind: 'krtext', what: 'chg', cid: d.cid, kid: d.kid, svc: d.svc || '' }; },
+  async 'krt-save'() { const M = S.modal, v = val('krt-v'); let r;
+    if (M.what === 'chg') r = await api('reel-review', { kid: M.kid, svc: M.svc, ok: false, note: v }, { cid: M.cid, msg: 'Sent to Gioia. The KOM will make the changes.' });
+    else if (M.what === 'exp') r = await api('reel-save', { kid: M.kid, svc: M.svc, f: { expected: v } }, { cid: M.cid, msg: 'Saved.' });
+    else if (M.what === 'draft') r = await api('reel-save', { kid: M.kid, svc: M.svc, f: { draft: v, note: val('krt-n') } }, { cid: M.cid, msg: 'Sent to the client to review.' });
+    else { const g = komEng(cAll().find(z => z.id === M.cid), M.kid, M.svc), force = g.reel.status !== 'approved' && g.reel.status !== 'posted'; if (force && !confirm('The client has not approved this reel. Record the post anyway?')) return 'skip';
+      r = await api('reel-save', { kid: M.kid, svc: M.svc, force, f: { url: v, date: val('krt-d'), stories: val('krt-n') } }, { cid: M.cid, msg: 'Post recorded.' }); }
+    if (r) S.modal = null; },
+  async 'kr-ok'(d) { if (S.role !== 'client' && !confirm('Approve the reel for the client?')) return 'skip'; return api('reel-review', { kid: d.kid, svc: d.svc || '', ok: true }, { cid: d.cid, msg: 'Approved. Gioia will tell her to post.' }); },
+  'km-open'() { S.modal = { kind: 'kmsg', key: 'welcome' }; },
+  'km-pick'(d) { S.modal = { kind: 'kmsg', key: d.k }; },
+  'km-ins'(d) { const t = document.getElementById('km-text'); if (!t) return 'skip'; const a = t.selectionStart, b = t.selectionEnd, ins = '{' + d.k + '}'; t.value = t.value.slice(0, a) + ins + t.value.slice(b); t.focus(); t.setSelectionRange(a + ins.length, a + ins.length); S.modal.text = t.value; const p = kmPreview(t.value), el = document.getElementById('km-prev'); if (p && el) el.textContent = p.text; return 'skip'; },
+  async 'km-save'() { const M = S.modal, t = val('km-text'); const r = await api('kmsg-save', { key: M.key, text: t }, { msg: 'Template saved.' }); if (r) S.modal = { kind: 'kmsg', key: M.key }; },
+  async 'km-reset'() { if (!confirm('Go back to the original wording for this message?')) return 'skip'; const M = S.modal, r = await api('kmsg-save', { key: M.key, text: '' }, { msg: 'Back to the original.' }); if (r) S.modal = { kind: 'kmsg', key: M.key }; },
+  'kr-go'(d) { S.modal = { kind: 'krgo', cid: d.cid, kid: d.kid, svc: d.svc || '' }; },
+  async 'kgo-send'() { const M = S.modal, c = cAll().find(z => z.id === M.cid), kd = kdir(M.kid) || {}, on = val('kgo-d'); if (!on) { toast('Choose the date she should post.'); return 'skip'; }
+    await waTo(kd.phone, reelMsg(c, M.kid, 'go', M.svc, on), kd.name); const r = await api('reel-save', { kid: M.kid, svc: M.svc, f: { go: 1, postOn: on } }, { cid: c.id, msg: 'Saved.' }); if (r) S.modal = null; },
+  'kr-ins'(d) { S.modal = { kind: 'krins', cid: d.cid, kid: d.kid, svc: d.svc || '' }; },
+  async 'kin-save'() { const M = S.modal, r = await api('reel-save', { kid: M.kid, svc: M.svc, f: { insights: val('kin-v'), insNote: val('kin-n') } }, { cid: M.cid, msg: 'Insights saved.' }); if (r) S.modal = null; },
+  async 'kr-wa'(d) { const c = cAll().find(z => z.id === d.cid), kd = kdir(d.kid) || {}; await waTo(kd.phone, reelMsg(c, d.kid, d.step, d.svc || ''), kd.name); if (d.step === 'go') await api('reel-save', { kid: d.kid, svc: d.svc || '', f: { go: 1 } }, { cid: c.id, quiet: true }); if (d.step === 'insights') await api('reel-save', { kid: d.kid, svc: d.svc || '', f: { askIns: 1 } }, { cid: c.id, quiet: true }); },
   async 'live-wa'(d) {
     const c = client(), t = c.tasks.find(z => z.id === d.id), v = (t && t.live) || {};
     if (!v.streamer) { toast('Choose the streamer and save the session first.'); return; }
@@ -3082,7 +3572,9 @@ document.addEventListener('input', e => {
   document.querySelectorAll('.helpsec').forEach(sec => { let n = 0; sec.querySelectorAll('details.faq').forEach(d => { const hit = !q || d.textContent.toLowerCase().includes(q); d.hidden = !hit; d.open = !!q && hit; if (hit) n++; }); sec.hidden = !n; if (n) any = true; });
   const none = document.getElementById('help-none'); if (none) none.hidden = any;
 });
-document.addEventListener('input', e => { if (e.target.id === 'gsearch') { S.q = e.target.value; renderSearch(); } else if (e.target.dataset.mtq) { S.mtq = e.target.value; render(); } else if (e.target.dataset.mlq) { S.mlQ = e.target.value; S.mlN = 8; render(); } else if (e.target.dataset.acq) { S.acq = e.target.value; render(); } else if (e.target.dataset.iq) { S.iq = e.target.value; render(); const el = document.querySelector('[data-iq]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } else if (e.target.dataset.afq) { S.afq = e.target.value; render(); } });
+document.addEventListener('input', e => { if (e.target.id === 'km-text' && S.modal && S.modal.kind === 'kmsg') { S.modal.text = e.target.value; const p = kmPreview(e.target.value), el = document.getElementById('km-prev'); if (p && el) el.textContent = p.text; } });
+document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.kfsel; if (k) { S.kf[k] = e.target.value; render(); } });
+document.addEventListener('input', e => { if (e.target.id === 'gsearch') { S.q = e.target.value; renderSearch(); } else if (e.target.dataset.mtq) { S.mtq = e.target.value; render(); } else if (e.target.dataset.mlq) { S.mlQ = e.target.value; S.mlN = 8; render(); } else if (e.target.dataset.acq) { S.acq = e.target.value; render(); } else if (e.target.dataset.iq) { S.iq = e.target.value; render(); const el = document.querySelector('[data-iq]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } else if (e.target.dataset.afq) { S.afq = e.target.value; render(); } else if (e.target.id === 'kq' || e.target.id === 'slq') { const id = e.target.id; if (id === 'kq') S.kq = e.target.value; else { komSlSync(); S.modal.q = e.target.value; } render(); const el = document.getElementById(id); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } });
 async function uploadFiles(key, files) {
   const svcId = key === 'ws' ? S.ws : '', cid = S.cid; let last = null;
   for (const f of files) {

@@ -7,7 +7,7 @@
     mailer: { mailReady: true, sim: true, sendMail: async () => {} }, drive: { driveReady: true, trash: async () => {} }, emailFrom: 'projects@gioia.asia', awaitMail: true });
   const FILES = new Map(); let fileSeq = 0;
   Core.pool = pool; window.__core = Core; // lets tests run server jobs such as the daily reminders
-  const VIEWERS = [['shihan@gioia.sg', 'Shi Han · admin'], ['melissa@gioia.sg', 'Melissa Wee · admin'], ['jo@gioia.sg', 'Jo Lim · team member'], ['ken@kenstudio.example', 'Ken Tan · vendor (photographer)'], ['jolene@slgroup.example', 'Jolene Tan · client (SL Group)'], ['jamie@slgroup.example', 'Jamie Lim · second client login (SL Group)'], ['yokliang@yucheng.example', 'Tan Yok Liang · client (Yu Cheng)'], ['jolene@hearth.example', 'Jolene Lee · client (Hearth Bakery, with visits)'], ['grace@lumen.example', 'Grace Ong · prospect (Lumen)']];
+  const VIEWERS = [['shihan@gioia.sg', 'Shi Han · admin'], ['melissa@gioia.sg', 'Melissa Wee · admin'], ['jo@gioia.sg', 'Jo Lim · team member'], ['ken@kenstudio.example', 'Ken Tan · vendor (photographer)'], ['jamie@skinlab.example', 'Jamie · client (SkinLab The Medical Spa, KOMs)'], ['helen@skinlab.example', 'Helen Poong · second client login (SkinLab)'], ['aziel@gioia.sg', 'Aziel Khoo · team member (onsite manager)'], ['yokliang@yucheng.example', 'Tan Yok Liang · client (Yu Cheng)'], ['jolene@hearth.example', 'Jolene Lee · client (Hearth Bakery, with visits)'], ['grace@lumen.example', 'Grace Ong · prospect (Lumen)']];
   let who = VIEWERS[0][0];
   const ready = ProtoSeed(Core)().catch(e => { console.error(e); alert('Sample data failed: ' + e.message); });
   const reply = data => ({ ok: true, json: async () => data });
