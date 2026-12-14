@@ -1214,3 +1214,7 @@ select[data-kfsel="camp"]{max-width:300px}
 .kchip.add{border-style:dashed;color:var(--muted)}
 .kchip svg{width:13px;height:13px;flex:none}
 @media (max-width:600px){.kmeta{margin-left:0}}
+.dvtag.dvkom{display:inline-flex;align-items:center;gap:5px;background:var(--accent-soft);color:var(--accent)}
+
+.mflow{margin:10px 0 14px;max-width:620px}
+.mflow svg{width:100%;height:auto;display:block}
