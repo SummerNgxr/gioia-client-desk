@@ -1247,3 +1247,5 @@ select[data-kfsel="camp"]{max-width:300px}
 .klist{display:flex;flex-direction:column;gap:8px}
 .klist .komcard,.klist .komcard.closed{margin:0}
 @media (max-width:700px){.klist{gap:6px}}
+
+@media (max-width:700px){.ksums{flex-direction:column;align-items:flex-start;gap:4px}}

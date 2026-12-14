@@ -2128,7 +2128,7 @@ function visitRow(c, e) {
   const many = sib.length > 1 && sib.some(z => (z.outlet || '') !== (e.outlet || ''));
   return '<div class="kvrow"><div class="kvwhen"><b>' + (many ? sib.map(z => vwhen(z) + (z.outlet ? ' <span class="muted" style="font-weight:400">' + esc(z.outlet) + '</span>' : '')).join('<br>') : sib.map(vwhen).join(' or ')) + '</b><span class="small muted">' + esc([many ? '' : e.outlet, e.treatment].filter(Boolean).join(' · ')) + '</span>' + (S.role !== 'client' ? '<span class="small muted">' + (m ? I('camera', 'sm') + ' ' + esc(m.name.split(' ')[0]) : e.film === false ? 'Treatment only' : '') + '</span>' : '') + '</div><div class="kvst">' + vpill(e) + (e.report && e.report.shot ? '<span class="small muted" title="' + esc(e.report.shot) + '">Report in</span>' : '') + '</div>' + visitSteps(c, e) + '</div>';
 }
-const RSTS = { waiting: ['Waiting for the draft', ''], review: ['With the client to review', 'gold'], changes: ['KOM making changes', 'crit'], approved: ['Approved · to post', 'ok'], posted: ['Posted', 'ok'] };
+const RSTS = { waiting: ['Waiting for the draft', ''], review: ['With the client', 'gold'], changes: ['KOM making changes', 'crit'], approved: ['Approved · to post', 'ok'], posted: ['Posted', 'ok'] };
 // clients see the reel from their side: a draft is ready for their review, not "with the client"
 const rst = () => S.role === 'client' ? Object.assign({}, RSTS, { review: ['Ready for your review', 'gold'], changes: ['Changes being made', 'crit'], approved: ['Approved · to be posted', 'ok'] }) : RSTS;
 const INSF = [['reach', 'Reach'], ['views', 'Views'], ['likes', 'Likes'], ['comments', 'Comments'], ['saves', 'Saves'], ['shares', 'Shares']];
