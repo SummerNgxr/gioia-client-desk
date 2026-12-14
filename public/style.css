@@ -1197,3 +1197,6 @@ select[data-kfsel="camp"]{max-width:300px}
 
 .insgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
 @media (max-width:600px){.insgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.kblack{border:1px solid #e3b4b4;background:#fbeeee;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.kblack b{color:#a33;display:inline-flex;align-items:center;gap:6px}
