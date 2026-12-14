@@ -1270,3 +1270,6 @@ select[data-kfsel="camp"]{max-width:300px}
 .stseg button:hover{border-color:var(--accent)}
 .stseg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .stseg button[aria-pressed="true"]::before{content:'\2713';margin-right:2px}
+
+.rcap{border-left:3px solid var(--line);padding:2px 0 2px 10px;font-size:13px;white-space:pre-wrap}
+.rcap>span{display:block;margin-bottom:2px}
