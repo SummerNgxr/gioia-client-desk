@@ -2135,7 +2135,8 @@ function komTab(c) {
   if (all.length > 1) h += '<div class="chips" style="margin:6px 0 12px">' + [['', 'All brands']].concat(all.map(b => [b.id, brandOf(c, b.id)])).map(([v, l]) => '<button class="fchip" data-a="kb-set" data-v="' + v + '" aria-pressed="' + ((S.kb || '') === v) + '">' + esc(l) + '</button>').join('') + '</div>';
   const revList = cl ? picked.flatMap(z => keys.filter(svc => komEng(c, z.kid, svc).reel.status === 'review').map(svc => ({ kid: z.kid, svc }))) : [];
   if (revList.length) h += '<div class="card stack" style="border-color:#efdcbc"><h2 style="margin:0">Reels waiting for your review</h2>' + revList.map(z => '<div><b>' + esc((kdir(z.kid) || {}).name || '') + '</b>' + (all.length > 1 ? ' <span class="small muted">· ' + esc(brandOf(c, z.svc)) + '</span>' : '') + reelBlock(c, z.kid, z.svc) + '</div>').join('') + '</div>';
-  // choosing from the shortlist: one compact card, folded away once the KOMs are chosen
+  // choosing from the shortlist: one compact card at the bottom, folded away once the KOMs are chosen
+  let slH = '';
   { const open = cl && (!lim || picked.length < lim), rest = list.filter(z => z.state !== 'picked');
     const needs = cl ? open && rest.length > 0 : !picked.length, shown = S.slOpen === undefined ? needs : S.slOpen;
     const sum = picked.length + (lim ? ' of ' + lim : '') + ' chosen' + (rest.length ? ' · ' + rest.length + ' more to choose from' : '');
@@ -2143,7 +2144,7 @@ function komTab(c) {
       return '<div class="slrow' + (on ? ' on' : '') + '"><span class="slname">' + (on ? I('tick', 'sm') : '<span class="sldot"></span>') + '<b>' + esc(kd.name) + '</b> <span class="small muted">' + (kd.ig ? '<a href="https://www.instagram.com/' + esc(kd.ig) + '" target="_blank" rel="noopener">@' + esc(kd.ig) + '</a>' : '') + (kd.followers ? ' · ' + esc(kd.followers) : '') + '</span></span><span class="slact">' +
         (busy && cl ? '<span class="small muted">Visits booked</span>' : on ? '<button class="link small" data-a="sl-pick" data-kid="' + z.kid + '" data-cid="' + c.id + '" data-on="">Unselect</button>' : '<button class="btn ' + (cl ? '' : 'quiet ') + 'sm" data-a="sl-pick" data-kid="' + z.kid + '" data-cid="' + c.id + '" data-on="1"' + (cl && !open ? ' disabled' : '') + (cl ? '' : ' title="Choose her for the client"') + '>Choose</button>') +
         (cl || !isAdmin() ? '' : '<button class="iconbtn sm" data-a="sl-del" data-kid="' + z.kid + '" data-cid="' + c.id + '" aria-label="Take ' + esc(kd.name) + ' off the shortlist">' + I('x', 'sm') + '</button>') + '</span></div>'; };
-    h += '<div class="card stack slcard"><div class="row between" style="flex-wrap:wrap;gap:8px"><button class="slhead" data-a="sl-toggle" data-v="' + (shown ? '' : '1') + '" aria-expanded="' + shown + '">' + I(shown ? 'chevd' : 'chev', 'sm') + '<b>' + (cl ? (open && rest.length ? 'Choose your KOMs' : 'Your KOMs') : 'Shortlist') + '</b><span class="small muted">' + sum + '</span></button>' + (cl || !isAdmin() ? '' : btn(I('plus', 'sm') + 'Add from the directory', 'sl-open', { cid: c.id }, 'quiet sm')) + '</div>' +
+    slH = '<div class="card stack slcard" style="margin-top:18px"><div class="row between" style="flex-wrap:wrap;gap:8px"><button class="slhead" data-a="sl-toggle" data-v="' + (shown ? '' : '1') + '" aria-expanded="' + shown + '">' + I(shown ? 'chevd' : 'chev', 'sm') + '<b>' + (cl ? (open && rest.length ? 'Choose your KOMs' : 'Your KOMs') : 'Shortlist') + '</b><span class="small muted">' + sum + '</span></button>' + (cl || !isAdmin() ? '' : btn(I('plus', 'sm') + 'Add from the directory', 'sl-open', { cid: c.id }, 'quiet sm')) + '</div>' +
       (shown ? (all.length > 1 ? '<p class="small muted" style="margin:0">Each KOM visits ' + all.map(b => esc(brandOf(c, b.id))).join(' and ') + (keys.some(svc => picked.some(z => komEng(c, z.kid, svc).skip)) ? ' unless marked otherwise on her card' : ', with a reel for each') + '.</p>' : '') +
         (cl && lim ? '<p class="small muted" style="margin:0">Your package includes ' + lim + ' KOM' + (lim === 1 ? '' : 's') + '. ' + (picked.length >= lim ? 'You have chosen them all. To change one, unselect her first.' : 'Choose ' + (lim - picked.length) + ' more.') + '</p>' : '') +
         (list.length ? (rest.length ? '<div class="small muted sllab">To choose</div><div class="slrows">' + rest.map(row).join('') + '</div>' : '') + (picked.length ? '<div class="small muted sllab">Chosen</div><div class="slrows">' + picked.slice().sort((a, b) => ((kdir(a.kid) || {}).name || '').localeCompare((kdir(b.kid) || {}).name || '')).map(row).join('') + '</div>' : '')
@@ -2156,7 +2157,7 @@ function komTab(c) {
   h += order.length ? order.map(z => komCard(c, z.kid, brands)).join('') : '<p class="muted">' + (cl ? 'Once you choose your KOMs, their visits and reels show here.' : 'No KOMs chosen yet.') + '</p>';
   const loose = (c.events || []).filter(e => !e.kid);
   if (loose.length && !cl) h += '<div class="card stack"><h3 style="margin:0">Other visits</h3>' + loose.map(e => '<div class="row between"><span>' + esc(e.kom) + ' · ' + vwhen(e) + '</span>' + vpill(e) + '</div>').join('') + '</div>';
-  return h;
+  return h + slH;
 }
 // the directory: every KOM Gioia works with, with filters
 const KCOLLAB = [['Sponsorship', 'Sponsorships'], ['Giveaway', 'Product giveaway'], ['Affiliate', 'Affiliate'], ['Content', 'Content creation']];
