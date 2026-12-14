@@ -1200,3 +1200,7 @@ select[data-kfsel="camp"]{max-width:300px}
 
 .kblack{border:1px solid #e3b4b4;background:#fbeeee;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .kblack b{color:#a33;display:inline-flex;align-items:center;gap:6px}
+
+.kvbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
+.kvbar .search{flex:1;min-width:220px;max-width:340px}
+.kvbar .chips{flex-wrap:wrap}
