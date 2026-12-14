@@ -1263,3 +1263,10 @@ select[data-kfsel="camp"]{max-width:300px}
 .kvedit:hover b,.kvedit:focus-visible b{text-decoration:underline;text-underline-offset:3px}
 .kvedit b::after{content:'\270E';font-weight:400;font-size:12px;margin-left:6px;opacity:0;color:var(--muted)}
 .kvedit:hover b::after,.kvedit:focus-visible b::after{opacity:1}
+
+/* the visit status: clear choices, the chosen one filled */
+.stseg{display:flex;flex-wrap:wrap;gap:6px;border:0;background:none;overflow:visible}
+.stseg button{border:1px solid var(--line);border-radius:999px;background:var(--card);padding:7px 14px;cursor:pointer}
+.stseg button:hover{border-color:var(--accent)}
+.stseg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.stseg button[aria-pressed="true"]::before{content:'\2713';margin-right:2px}
