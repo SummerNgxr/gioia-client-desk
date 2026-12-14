@@ -1204,3 +1204,5 @@ select[data-kfsel="camp"]{max-width:300px}
 .kvbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
 .kvbar .search{flex:1;min-width:220px;max-width:340px}
 .kvbar .chips{flex-wrap:wrap}
+
+.tbl td.nowrap{white-space:nowrap}
