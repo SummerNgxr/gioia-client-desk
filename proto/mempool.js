@@ -26,6 +26,8 @@
       'insert into accounts(id,v) values($1,$2) on conflict(id) do update set v=excluded.v': ([id, v]) => { db.accounts[id] = v; return out([]); },
       'delete from accounts where id=$1': ([id]) => { delete db.accounts[id]; return out([]); },
       'insert into feed(cid,v) values($1,$2)': ([cid, v]) => { db.feed.push({ id: ++db.seq, cid, v: JSON.parse(v) }); return out([]); },
+      'select id, v from feed': () => out(db.feed.map(r => ({ id: r.id, v: r.v }))),
+      'update feed set v=$2 where id=$1': ([id, v]) => { const r = db.feed.find(z => z.id === id); if (r) r.v = JSON.parse(v); return out([]); },
       'delete from feed where cid=$1': ([cid]) => { db.feed = db.feed.filter(r => r.cid !== cid); return out([]); },
       'select v,cid from feed where cid=$1 order by id desc limit 5000': ([cid]) => out(db.feed.filter(r => r.cid === cid).reverse().slice(0, 5000)),
       'select v,cid from feed order by id desc limit 400': () => out(db.feed.slice().reverse().slice(0, 400)),

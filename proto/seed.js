@@ -108,7 +108,7 @@
       await run(A, 'live-save', { id: tk('Skinlab Live #2').id, f: { date: '2026-12-18', report: '19:30', from: '20:00', to: '22:00', venue: 'SL Group studio, Ubi', streamer: be, model: 'Clara', link: 'https://drive.google.com/drive/folders/skinlab-brief', buddy: true, lead: am } }, sc);
       await run(A, 'live-save', { id: tk('Tricolab Live #1').id, f: { date: '2026-12-22', report: '19:30', from: '20:00', to: '22:00', venue: 'SL Group studio, Ubi' } }, sc).catch(() => {});
       // The Babies Cue KOM campaign for SkinLab and TrichoLab: one shortlist (on TrichoLab), shared by the SkinLab project. Real names and handles; phones and private details stay out of the prototype.
-      await run(A, 'team-add', { name: 'Aziel Khoo', email: 'aziel@gioia.sg', admin: false }); await run(A, 'team-add', { name: 'Denise Tan', email: 'denise@gioia.sg', admin: false });
+      await run(A, 'team-add', { name: 'Aziel Khoo', email: 'aziel@gioia.sg', admin: false }); await run(A, 'team-add', { name: 'Denise Tan', email: 'denise@gioia.sg', admin: false }); await run(A, 'team-add', { welcome: false, dupOk: true, role: 'kom', name: 'Melissa Wee', what: 'KOM' }); await run(A, 'team-add', { welcome: false, dupOk: true, role: 'streamer', name: 'Denise Tan (Streamer)', what: 'Live streamer' });
       await run(A, 'svc-save', { svc: { name: 'TrichoLab KOMs Campaign', price: 3500, billing: 'once', visits: true, bullets: ['13 Key Opinion Mums (including @itsmelwee) visit TrichoLab at Wheelock Place', '1 reel per KOM: 12 reels + 1 FOC reel by Melissa', 'On-site account manager for each filming visit'] } });
       await run(A, 'svc-save', { svc: { name: 'SkinLab KOMs Campaign', price: 3500, billing: 'once', visits: true, bullets: ['13 Key Opinion Mums visit SkinLab (Wheelock Place, Plaza Singapura, Jurong Point, iMall)', '1 reel per KOM: 13 reels', 'On-site account manager for each filming visit'] } });
       await run(A, 'svc-save', { svc: { name: 'Social Media Post Engagement', price: 1500, billing: 'once', engage: true, bullets: ['10 reels on the brands\' own Instagram (7 TrichoLab, 3 SkinLab)', 'Each reaches at least 30 likes and comments from the KOM community', 'Instagram only, no time limit'] } });
@@ -125,6 +125,7 @@
           engage: { min: 30, goals: { [TB]: 7, [SB]: 3 } } } }, tc);
         await run(A, 'ksteps-save', { steps: { arrange: mid('Melissa'), remind: mid('Melissa'), reel: mid('Melissa'), ins: mid('Melissa') } }, tc);
         const dir = (await st(A)).koms, byIg = ig => dir.find(k => k.ig === ig).id;
+        await run(A, 'team-also', { id: tm.find(m => m.name === 'Melissa Wee' && m.kind === 'kom').id, komId: byIg('itsmelwee') });
         await run(A, 'sl-add', { ids: KD.camp.concat(['arthurthechubbyboy', 'onecuriousmom', 'pegzohpegz']).map(byIg) }, tc);
         for (const ig of KD.camp) await run(A, 'sl-pick', { kid: byIg(ig), on: true }, tc);
         for (const k of KD.koms.filter(z => z.member)) await run(A, 'kref-save', { kid: byIg(k.ig), ref: k.member }, tc).catch(() => {});
