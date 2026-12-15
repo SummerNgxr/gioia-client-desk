@@ -123,6 +123,7 @@
           brands: { [TB]: { reels: 13, outlets: ['Wheelock Place'], brief: 'https://docs.google.com/document/d/1ao6gLSW8oFfqbQvfoWU5zqJkUX5gDjGNwTaywhvsVmk', shoot: 'Follow a storyboard from the brief: walking in, the scalp analysis, the treatment, and your reaction after. Film vertical (9:16). 2 IG stories per visit to show your progress are very welcome.', tags: 'Add @tricholabsg as collaborator. Tag @thebabiescue and @gioia. Hashtags to follow.' },
             [SB]: { reels: 13, outlets: ['Wheelock Place', 'Plaza Singapura', 'Jurong Point', 'iMall'], brief: 'https://docs.google.com/document/d/1Po-OciAwXgPIgiGqjj-Vl2LHdJ1FcUHwme2UQNt8KGM', shoot: 'Follow a storyboard from the brief: arriving bare-faced, the skin analysis, the treatment, and the glow reveal. Film vertical (9:16). 2 IG stories per visit to show your progress are very welcome.', tags: 'Add @skinlabsg as collaborator. Tag @thebabiescue and @gioia. Hashtags to follow.' } },
           engage: { min: 30, goals: { [TB]: 7, [SB]: 3 } } } }, tc);
+        await run(A, 'ksteps-save', { steps: { arrange: mid('Melissa'), remind: mid('Melissa'), reel: mid('Melissa'), ins: mid('Melissa') } }, tc);
         const dir = (await st(A)).koms, byIg = ig => dir.find(k => k.ig === ig).id;
         await run(A, 'sl-add', { ids: KD.camp.concat(['arthurthechubbyboy', 'onecuriousmom', 'pegzohpegz']).map(byIg) }, tc);
         for (const ig of KD.camp) await run(A, 'sl-pick', { kid: byIg(ig), on: true }, tc);
