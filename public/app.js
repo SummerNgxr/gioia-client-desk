@@ -529,7 +529,7 @@ function trashHtml(c) {
 function feedHtml(list) {
   if (!list.length) return '<p class="muted">Nothing yet.</p>';
   const v = viewer();
-  return '<div class="stack" style="gap:0">' + list.map(e => '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start;flex-wrap:nowrap">' + feedAv(e) + '<div style="flex:1"><div style="' + (unreadFor(e, v) ? 'font-weight:600' : '') + '"><b>' + esc(feedWho(e)) + '</b> ' + esc(e.text) + '</div><span class="small muted">' + fmtAt(e.at) + (e.priv ? (isAdmin() ? ' · only ' + esc((member(e.priv) || {}).name || '') + ' and admins' : ' · only you') : e.internal ? ' · team only' : '') + '</span></div></div>').join('') + '</div>';
+  return '<div class="stack" style="gap:0">' + list.map(e => '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start;flex-wrap:nowrap">' + feedAv(e) + '<div style="flex:1"><div style="' + (unreadFor(e, v) ? 'font-weight:600' : '') + '"><b>' + esc(feedWho(e)) + '</b> ' + esc(personal(e).text) + '</div><span class="small muted">' + fmtAt(e.at) + (e.priv ? (isAdmin() ? ' · only ' + esc((member(e.priv) || {}).name || '') + ' and admins' : ' · only you') : e.internal ? ' · team only' : '') + '</span></div></div>').join('') + '</div>';
 }
 function clientPage(c) {
   let tabs = [['overview', 'Overview'], ['work', 'Deliverables'], ...(komOn(c) ? [['koms', 'KOMs']] : []), ['cal', 'Calendar'], ['files', 'Files'], ['activity', 'Activity'], ['quote', 'Quotation'], ['invoices', 'Invoices']];
@@ -1803,13 +1803,13 @@ function tabbar() {
     '<button data-a="tb-more" aria-current="' + (inMore || !!S.moreOpen) + '" aria-expanded="' + !!S.moreOpen + '">' + I('grip') + '<span>More</span></button></nav>';
 }
 function bellMenu() {
-  const v = viewer(), all = S.feed.filter(e => canRead(e, v)), un = all.filter(e => unreadFor(e, v)).length, only = S.bellUnread && un;
+  const v = viewer(), all = S.feed.filter(e => canRead(e, v) && !othersMention(e)), un = all.filter(e => unreadFor(e, v)).length, only = S.bellUnread && un;
   // every unread one is listed, however old, plus the latest read ones
   const list = S.bellList = only ? all.filter(e => unreadFor(e, v)) : all.filter((e, i) => i < 40 || unreadFor(e, v));
-  return '<div class="menu bellmenu"><div class="row between" style="padding:4px 8px 8px"><h3>Notifications' + (un ? ' <span class="small muted" style="font-weight:400">· ' + un + ' unread</span>' : '') + '</h3>' + (un ? '<span class="row" style="gap:12px"><button class="link small" data-a="bell-only">' + (only ? 'Show all' : 'Unread only') + '</button><button class="link small" data-a="seen-all">Mark all as read</button></span>' : '') + '</div>' + (!list.length ? '<p class="muted small" style="padding:8px">You are all caught up.</p>' : '') + list.map((e, i) => '<button class="mi nitem' + (unreadFor(e, v) ? ' unread' : '') + '" data-a="note-open" data-i="' + i + '" data-cid="' + e.cid + '">' + feedAv(e) + '<span><span>' + esc(feedWho(e)) + ' · ' + esc(e.text) + '</span><br><span class="small muted">' + esc((cAll().find(c => c.id === e.cid) || {}).company || '') + ' · ' + fmtAt(e.at) + '</span></span></button>').join('') + '<p class="small muted" style="padding:6px 8px 0;margin:0">Each of these is also emailed.</p></div>';
+  return '<div class="menu bellmenu"><div class="row between" style="padding:4px 8px 8px"><h3>Notifications' + (un ? ' <span class="small muted" style="font-weight:400">· ' + un + ' unread</span>' : '') + '</h3>' + (un ? '<span class="row" style="gap:12px"><button class="link small" data-a="bell-only">' + (only ? 'Show all' : 'Unread only') + '</button><button class="link small" data-a="seen-all">Mark all as read</button></span>' : '') + '</div>' + (!list.length ? '<p class="muted small" style="padding:8px">You are all caught up.</p>' : '') + list.map((e, i) => '<button class="mi nitem' + (unreadFor(e, v) ? ' unread' : '') + '" data-a="note-open" data-i="' + i + '" data-cid="' + e.cid + '">' + feedAv(e) + '<span><span>' + esc(feedWho(e)) + ' · ' + esc(personal(e).text) + '</span><br><span class="small muted">' + esc((cAll().find(c => c.id === e.cid) || {}).company || '') + ' · ' + fmtAt(e.at) + '</span></span></button>').join('') + '<p class="small muted" style="padding:6px 8px 0;margin:0">Each of these is also emailed.</p></div>';
 }
 function topRight() {
-  const n = S.feed.filter(e => unreadFor(e, viewer())).length, who = S.role === 'client' ? (D.me && D.me.name) || client().contact : member(S.me).name;
+  const n = S.feed.filter(e => unreadFor(e, viewer()) && !othersMention(e)).length, who = S.role === 'client' ? (D.me && D.me.name) || client().contact : member(S.me).name;
   return '<div class="row" style="gap:6px;margin-left:auto;position:relative"><div style="position:relative"><button class="iconbtn" data-a="menu" data-m="bell" aria-label="Notifications">' + I('bell') + (n ? '<span class="badge">' + n + '</span>' : '') + '</button>' + (S.menu === 'bell' ? bellMenu() : '') + '</div><div style="position:relative"><button class="me" data-a="menu" data-m="me" aria-label="Account and view switcher"><span class="av lg' + (D.me.pic ? ' pic' : '') + '">' + (D.me.pic ? picImg(D.me.pic, who) : initials(who)) + '</span>' + I('down', 'sm') + '</button>' + (S.menu === 'me' ? meMenu() : '') + '</div></div>';
 }
 function staffShell() {
@@ -3342,11 +3342,12 @@ function checkFees() {}
 const task = id => client().tasks.find(t => t.id === id);
 function pickClient(d) { if (d.cid) S.cid = d.cid; }
 /* notes written to one person ("Assigned you a fee…") read in the third person for everyone else, e.g. admins */
+const othersMention = e => !!e.priv && /^Mentioned /.test(e.text || '') && e.priv !== ((D && D.me && D.me.id) || S.me);
 function personal(e) {
   if (!e.priv || e.priv === ((D && D.me && D.me.id) || S.me)) return e;
   const n = (member(e.priv) || {}).name || 'the team member', t = String(e.text || '');
   const x = t.replace(/^Assigned you /, 'Assigned ' + n + ' ').replace(/^Paid you /, 'Paid ' + n + ' ').replace(/^You have earned (.*?) of your /, n + ' has earned $1 of their ')
-    .replace(/no longer on your list/, "no longer on " + n + "'s list").replace(/ is waiting for you\b/, ' is waiting for ' + n).replace(/ tasks are waiting for you\b/, ' tasks are waiting for ' + n).replace(/^Payment details saved$/, n + "'s payment details saved");
+    .replace(/no longer on your list/, "no longer on " + n + "'s list").replace(/ is waiting for you\b/, ' is waiting for ' + n).replace(/ tasks are waiting for you\b/, ' tasks are waiting for ' + n).replace(/^Payment details saved$/, n + "'s payment details saved").replace(/^Mentioned you /, 'Mentioned ' + n + ' ');
   return x === t ? e : Object.assign({}, e, { text: x });
 }
 function adopt(st) {
