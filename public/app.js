@@ -2296,7 +2296,7 @@ function contentCard(c, kid, svc, x) {
   const pill = x.kind === 'reel' ? (rst()[r.status] || rst().waiting) : cur ? ['In progress', 'gold'] : ['Done', 'ok'];
   const D = { kid, svc: svc || '', cid: c.id, item: x.id };
   const acts = x.kind === 'reel' ? reelBlock(c, kid, svc, 'acts') : '', body = x.kind === 'reel' ? reelBlock(c, kid, svc, cur ? 'noacts' : '') : '<div class="row" style="gap:8px;flex-wrap:wrap">' + (x.it.draft ? '<a class="rlink" href="' + esc(x.it.draft) + '" target="_blank" rel="noopener">' + I('link', 'sm') + 'Draft</a>' : '') + (x.it.url ? '<a class="rlink" href="' + esc(x.it.url) + '" target="_blank" rel="noopener">' + I('link', 'sm') + 'Published</a>' : '') + (!cl ? btn(I('edit', 'sm') + 'Links and name', 'ki-open', D, 'quiet sm') : '') + '</div>';
-  return '<div class="jcard' + (open ? ' open' : '') + (cur && jMine(cur) ? ' mine' : '') + '"><button class="jhead" data-a="ap-tog" data-k="' + esc(key) + '" data-open="' + open + '" aria-expanded="' + open + '">' + I(open ? 'chevd' : 'chev', 'sm') + '<span class="jwhen"><b>' + esc(x.name) + '</b>' + (cur ? '<span class="small jnext' + (jMine(cur) ? ' me' : '') + '">Next: ' + esc(cur.title) + ' · ' + esc(jWho(c, cur)) + '</span>' : '<span class="small muted">All steps done</span>') + '</span><span class="pill ' + pill[1] + '">' + esc(pill[0]) + '</span></button>' +
+  return '<div class="jcard' + (open ? ' open' : '') + (cur && jMine(cur) ? ' mine' : '') + '" data-jk="' + esc(key) + '"><button class="jhead" data-a="ap-tog" data-k="' + esc(key) + '" data-open="' + open + '" aria-expanded="' + open + '">' + I(open ? 'chevd' : 'chev', 'sm') + '<span class="jwhen"><b>' + esc(x.name) + '</b>' + (cur ? '<span class="small jnext' + (jMine(cur) ? ' me' : '') + '">Next: ' + esc(cur.title) + ' · ' + esc(jWho(c, cur)) + '</span>' : '<span class="small muted">All steps done</span>') + '</span><span class="pill ' + pill[1] + '">' + esc(pill[0]) + '</span></button>' +
     (open ? '<div class="jbody">' + jStepList(c, steps, { key, d: D, acts: cur ? acts : '' }) + '<div class="jcontent">' + body + '</div>' + (!cl ? '<div class="row" style="gap:12px"><button class="link small" data-a="jse-open"' + Object.keys(D).map(k => ' data-' + k + '="' + esc(D[k]) + '"').join('') + '>Edit steps</button></div>' : '') + '</div>' : '') + '</div>';
 }
 function brandCards(c, kid, brands, sel) {
@@ -2721,6 +2721,31 @@ function openGo(go) {
   if ((kind === 'task' || kind === 'cm') && t && (!cl || canSee(c, t))) { ACT.task({ id: t.id, cid: c.id }); if (kind === 'cm') { S.focus = mid && t.comments.some(z => z.id === mid) ? 'cm-' + mid : 'cmts'; if (mid) S.cmOpen = [...(S.cmOpen || []), mid]; } return; }
   S.cid = c.id; if (cl) S.ptab = 'overview'; else { S.view = 'client'; S.ctab = 'overview'; }
 }
+// a KOM notification: open her card, choose the brand, unfold the right panel and scroll to the exact place
+function komGo(c, e) {
+  const kid = e.kid, t0 = String(e.text || ''), brands = kBrands(c), svc = e.svc && brands.some(b => b.id === e.svc) ? e.svc : brands.length === 1 ? brands[0].id : '';
+  S.kOpen = { [kid]: true }; if (S.kb && S.kb !== svc) S.kb = '';
+  const visit = e.cal || /visit|appointment|outlet|manager|treatment|^(proposed|booked|confirmed|moved|cancelled|rescheduled)/i.test(t0) && !/reel|draft/i.test(t0);
+  let sel = '.khead[data-kid="' + kid + '"]';
+  if (svc) {
+    const hk = kid + ':' + svc;
+    S.kBrand = Object.assign({}, S.kBrand, { [c.id + ':' + kid]: svc });
+    S.jSec = Object.assign({}, S.jSec, { [(visit ? 'ap' : 'ct') + ':' + hk]: true });
+    if (!visit) {
+      const it = /reel|draft|insights|caption|post/i.test(t0) || !jItems(c, kid, svc).some(x => x.kind === 'extra' && t0.includes(x.name)) ? 'reel' : (jItems(c, kid, svc).find(x => x.kind === 'extra' && t0.includes(x.name)) || {}).id;
+      const key = 'c:' + c.id + ':' + svc + ':' + kid + ':' + it;
+      S.apOpen = Object.assign({}, S.apOpen, { [key]: true });
+      if (it === 'reel' && /question|comment|asked for (final )?changes|approved/i.test(t0)) { S.rthOpen = Object.assign({}, S.rthOpen, { [c.id + ':' + svc + ':' + kid]: true }); S.jFlash = { key, text: (t0.match(/"([\s\S]+)"$/) || [])[1] || '' }; sel = '.jcard[data-jk="' + key + '"] .rthread'; }
+      else sel = '.jcard[data-jk="' + key + '"]';
+    } else sel = '.jsec-ap';
+  }
+  setTimeout(() => {
+    let el = document.querySelector(sel) || document.querySelector('.khead[data-kid="' + kid + '"]');
+    if (S.jFlash && S.jFlash.text) { const hit = [...document.querySelectorAll('.jcard[data-jk="' + S.jFlash.key + '"] .rnote')].reverse().find(n => n.textContent.includes(S.jFlash.text.slice(0, 40))); if (hit) { el = hit; hit.classList.add('flash'); } }
+    S.jFlash = null;
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, 120);
+}
 function noteGo(e) {
   const t0 = String(e.text || ''), cl = S.role === 'client', adm = isAdmin(), c = cAll().find(x => x.id === e.cid), has = re => re.test(t0);
   const to = (view, extra) => { S.view = view; S.menu = null; Object.assign(S, extra || {}); };
@@ -2739,7 +2764,7 @@ function noteGo(e) {
     if (has(/reminder settings|daily reminders/i)) return to(adm ? 'settings' : 'mytasks');
     return to(fee ? 'earnings' : 'mytasks');
   }
-  if (e.kom || (e.cal && komOn(c)) || has(/^reminder: (kom visit|check the reel|ask .* for her insights)/i) && komOn(c)) { S.cid = c.id; if (e.kid) { S.kOpen = { [e.kid]: true }; setTimeout(() => { const el = document.querySelector('.khead[data-kid="' + e.kid + '"]'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); } return tab('koms', 'koms'); }
+  if (e.kom || (e.cal && komOn(c)) || has(/^reminder: (kom visit|check the reel|ask .* for her insights)/i) && komOn(c)) { S.cid = c.id; if (e.kid) komGo(c, e); return tab('koms', 'koms'); }
   if (e.cal || has(/^(proposed (a time|\d+ times) for a visit|booked a visit|confirmed the visit|updated the visit|removed the visit)/i)) { S.cid = c.id; if (cl) S.ptab = 'calendar'; else to('calendar'); return; }
   S.cid = c.id; if (!cl) S.view = 'client';
   // a deleted task: the project's Recently deleted list, where it can be recovered
