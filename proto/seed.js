@@ -123,7 +123,8 @@
           brands: { [TB]: { reels: 13, outlets: ['Wheelock Place'], brief: 'https://docs.google.com/document/d/1ao6gLSW8oFfqbQvfoWU5zqJkUX5gDjGNwTaywhvsVmk', shoot: 'Follow a storyboard from the brief: walking in, the scalp analysis, the treatment, and your reaction after. Film vertical (9:16). 2 IG stories per visit to show your progress are very welcome.', tags: 'Add @tricholabsg as collaborator. Tag @thebabiescue and @gioia. Hashtags to follow.' },
             [SB]: { reels: 13, outlets: ['Wheelock Place', 'Plaza Singapura', 'Jurong Point', 'iMall'], brief: 'https://docs.google.com/document/d/1Po-OciAwXgPIgiGqjj-Vl2LHdJ1FcUHwme2UQNt8KGM', shoot: 'Follow a storyboard from the brief: arriving bare-faced, the skin analysis, the treatment, and the glow reveal. Film vertical (9:16). 2 IG stories per visit to show your progress are very welcome.', tags: 'Add @skinlabsg as collaborator. Tag @thebabiescue and @gioia. Hashtags to follow.' } },
           engage: { min: 30, goals: { [TB]: 7, [SB]: 3 } } } }, tc);
-        await run(A, 'ksteps-save', { steps: { arrange: mid('Melissa'), remind: mid('Melissa'), reel: mid('Melissa'), ins: mid('Melissa') } }, tc);
+        await run(A, 'ktpl-save', { visit: [{ id: 'times', title: 'Collect available dates and times from the KOM', who: 'team', assignee: mid('Aziel') }, { id: 'mgr', title: 'Check the on-site manager\'s availability', who: 'team', assignee: mid('Aziel') }, { id: 'outlet', title: 'Confirm the appointment with the outlet', who: 'client' }, { id: 'inform', title: 'Inform the KOM and on-site manager', who: 'team', assignee: mid('Aziel') }, { id: 'visit', title: 'Complete the visit', who: 'team', assignee: '' }],
+          content: [{ id: 'brief', title: 'Share the brief with the KOM', who: 'team', assignee: mid('Melissa') }, { id: 'draft', title: 'Receive the draft from the KOM', who: 'team', assignee: mid('Melissa') }, { id: 'review', title: 'Review the draft: approve or ask for changes', who: 'client' }, { id: 'post', title: 'KOM posts the reel', who: 'team', assignee: mid('Melissa') }, { id: 'saved', title: 'Save the published link and insights', who: 'team', assignee: mid('Melissa') }] }, tc);
         const dir = (await st(A)).koms, byIg = ig => dir.find(k => k.ig === ig).id;
         await run(A, 'team-also', { id: tm.find(m => m.name === 'Melissa Wee' && m.kind === 'kom').id, komId: byIg('itsmelwee') });
         await run(A, 'sl-add', { ids: KD.camp.concat(['arthurthechubbyboy', 'onecuriousmom', 'pegzohpegz']).map(byIg) }, tc);
@@ -146,6 +147,18 @@
         await run(A, 'reel-save', { kid: byIg('jessluvzs'), svc: TB, f: { draft: 'https://drive.google.com/file/d/example-draft/view', note: 'Example: storyboard 1' } }, tc);
         await run(A, 'reel-save', { kid: byIg('ashleybaobae'), svc: SB, f: { draft: 'https://drive.google.com/file/d/example-v1/view' } }, tc);
         await run('jamie@skinlab.example', 'reel-review', { kid: byIg('ashleybaobae'), svc: SB, ok: false, note: 'Example: please mention the skin analysis in the first 5 seconds.' }, tc).catch(e => console.log('review', e.message));
+        await run(A, 'reel-msg', { kid: byIg('ashleybaobae'), svc: SB, kind: 'internal', text: 'Example: Ashley is filming the new version on Friday.' }, tc);
+        await run(A, 'reel-save', { kid: byIg('ashleybaobae'), svc: SB, f: { draft: 'https://drive.google.com/file/d/example-v2/view', note: 'Example: the skin analysis is now in the first 5 seconds.' } }, tc);
+        await run('jamie@skinlab.example', 'reel-msg', { kid: byIg('ashleybaobae'), svc: SB, text: 'Example: can the caption tag our Wheelock outlet too?' }, tc).catch(e => console.log('msg', e.message));
+        // examples for the journey: Ashley's next SkinLab treatment offered to the client, and a TrichoLab visit confirmed by the team for the client, then moved
+        const ash = byIg('ashleybaobae'), lastEv = async () => { const c = (await st(A)).clients.find(z => z.id === tc); return c.events[c.events.length - 1]; };
+        await run(A, 'ev-save', { kid: ash, svc: SB, film: false, treatment: 'Example: follow-up facial', outlet: 'Wheelock Place', status: 'proposed', slots: [{ date: '2026-12-21', time: '14:00' }, { date: '2026-12-23', time: '11:00' }] }, tc);
+        await run(A, 'ev-save', { kid: ash, svc: TB, film: false, treatment: 'Example: scalp treatment', outlet: 'Wheelock Place', status: 'proposed', slots: [{ date: '2026-12-18', time: '15:00' }] }, tc);
+        let e1 = await lastEv(); await run(A, 'ev-confirm', { id: e1.id }, tc);
+        await run(A, 'ev-save', { id: e1.id, kid: ash, svc: TB, film: false, treatment: 'Example: scalp treatment', outlet: 'Plaza Singapura', status: 'confirmed', slots: [{ date: '2026-12-22', time: '15:00' }] }, tc);
+        await run(A, 'kitem-save', { kid: ash, svc: SB, name: 'Example: TikTok video', draft: 'https://drive.google.com/file/d/example-tiktok/view' }, tc);
+        // one appointment with its own steps: a long extra step added just for this visit
+        await run(A, 'ksteps-edit', { eid: e1.id, steps: [{ id: 'times', title: 'Collect available dates and times from the KOM', who: 'team', assignee: mid('Aziel') }, { id: 'outlet', title: 'Confirm the appointment with the outlet', who: 'client' }, { id: 'inform', title: 'Inform the KOM and on-site manager', who: 'team', assignee: mid('Aziel') }, { id: 'xprep', title: 'Example: remind her to bring her own make-up and arrive 15 minutes early to fill in the consultation form', who: 'team', assignee: mid('Melissa') }, { id: 'visit', title: 'Complete the visit', who: 'team', assignee: '' }] }, tc);
       }
     }
     // a quick invoice to someone who is not a client
