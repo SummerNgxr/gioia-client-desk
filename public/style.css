@@ -1289,3 +1289,6 @@ select[data-kfsel="camp"]{max-width:300px}
 .mgarrow { color: var(--muted, #888); }
 .toast.bad { background: #8a3b2e; }
 @media (max-width: 760px) { .tbl input[data-tn] { min-width: 130px; } }
+.rnote { border-left: 3px solid #d9cfbd; padding: 2px 0 2px 10px; display: flex; flex-direction: column; gap: 2px; }
+.rnote.chg { border-left-color: #e2a99c; }
+.rnote b { color: var(--ink, #222); font-weight: 600; }
