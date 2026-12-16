@@ -1389,3 +1389,15 @@ select[data-kfsel="camp"]{max-width:300px}
 .jprev{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px}
 .jpv{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-left:3px solid #e2bf7e;background:#fffaf0;border-radius:0 8px 8px 0}
 .jpick{margin:0;text-align:center;padding:6px 0}
+/* Appointments and Content as two clear panels that fold */
+.jsec{background:rgba(255,255,255,.55);border:1px solid var(--line);border-radius:14px;padding:6px 12px 12px;gap:10px}
+.jsec:not(.open){padding-bottom:6px}
+.jsech{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.jsect{display:flex;align-items:center;gap:10px;flex:1;min-width:0;background:none;border:0;padding:8px 2px;text-align:left;cursor:pointer;font:inherit;color:var(--ink)}
+.jsecn{display:flex;flex-direction:column;gap:1px;min-width:0}
+.jsecn b{font-size:13px;letter-spacing:.07em;text-transform:uppercase}
+.jsec-ap .jsecn b::before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px;background:#5b8fb9;margin-right:8px;vertical-align:1px}
+.jsec-ct .jsecn b::before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px;background:#b5731f;margin-right:8px;vertical-align:1px}
+.jsecn b{white-space:nowrap}
+@media (hover:hover){.jsect:hover .jsecn b{text-decoration:underline;text-underline-offset:3px}}
+@media (max-width:700px){.jsec{padding:4px 10px 10px}.jsech{flex-wrap:wrap;gap:4px}.jsect{flex:1 1 100%}.jsech>.btn{margin:0 0 6px 28px}}
