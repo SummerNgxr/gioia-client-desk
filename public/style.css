@@ -1304,3 +1304,9 @@ select[data-kfsel="camp"]{max-width:300px}
 }
 /* proposed visit times shown outside the calendar (KOM cards): the slot colours the calendar uses */
 .komcard,.kvlist,.journey{--appt:#b5731f;--appt-bg:#fbeed8}
+/* closed KOM rows: names in one column, each brand's status in its own column */
+@media (min-width:761px){
+  .komcard.closed .khead .kname{flex:none;width:240px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .komcard.closed .ksums{display:grid;grid-auto-flow:column;grid-auto-columns:250px;justify-content:start;margin-left:0}
+  .komcard.closed .ksum{justify-self:start}
+}
