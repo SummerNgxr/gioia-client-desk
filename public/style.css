@@ -1302,3 +1302,5 @@ select[data-kfsel="camp"]{max-width:300px}
   .kfgroups{display:none}.kfgroups.on{display:flex}
   .kfl{width:100%}
 }
+/* proposed visit times shown outside the calendar (KOM cards): the slot colours the calendar uses */
+.komcard,.kvlist,.journey{--appt:#b5731f;--appt-bg:#fbeed8}
