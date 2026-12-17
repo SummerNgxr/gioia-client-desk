@@ -3162,6 +3162,7 @@ const TOURS = {
     ['.seg[aria-label="Brand"]', 'Your brand', 'You start on the brand you look after. Tap the other brand to see its work, or All to see everything. The same choice applies on Overview, Calendar and Tasks.'],
     ['.caltop', 'Month or agenda', 'Move between months with the arrows, choose one project or all of them, and switch between the month view and a list (Agenda).'],
     ['.callayers', 'Show or hide', 'Tap a label to hide or show it: appointments, live streams, posting dates and deadlines.'],
+    ['[data-a="cal-sub"]', 'Add to Google Calendar', 'Put these dates in your own Google Calendar. It stays up to date by itself, so new visits and changes show there too.'],
     ['.calq', 'Visit times to confirm', 'When we propose times for a KOM visit, they show here. Tap Confirm on the time that works, or suggest another time.'],
     ['.calgrid', 'The month', 'Tap anything on the calendar to open it.']
   ],
