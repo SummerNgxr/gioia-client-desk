@@ -2396,7 +2396,7 @@ function komTab(c) {
     if (k.intro || briefs.length) h += '<details class="card kabout"' + (S.kAbout ? ' open' : '') + '><summary data-a="kabout-tog"><b>About the campaign</b>' + (cl ? '' : ' <span class="small muted">· edit in Campaign rules</span>') + '</summary><div class="stack" style="gap:8px;margin-top:10px">' + (k.intro ? '<p style="margin:0;white-space:pre-wrap">' + esc(k.intro) + '</p>' : '') + (briefs.length ? '<div class="row" style="gap:14px;flex-wrap:wrap">' + briefs.map(([n2, u]) => '<a href="' + esc(u) + '" target="_blank" rel="noopener" class="row" style="gap:6px">' + I('doc', 'sm') + esc(n2) + ' project summary and media brief</a>').join('') + '</div>' : '') + '</div></details>'; }
   if (all.length > 1) h += '<div class="chips" style="margin:6px 0 12px">' + [['', 'All brands']].concat(all.map(b => [b.id, brandOf(c, b.id)])).map(([v, l]) => '<button class="fchip" data-a="kb-set" data-v="' + v + '" aria-pressed="' + ((S.kb || '') === v) + '">' + esc(l) + '</button>').join('') + '</div>';
   const revList = cl ? picked.flatMap(z => keys.filter(svc => komEng(c, z.kid, svc).reel.status === 'review').map(svc => ({ kid: z.kid, svc }))) : [];
-  if (revList.length) h += '<div class="card stack" style="border-color:#efdcbc"><h2 style="margin:0">Reels waiting for your review</h2>' + revList.map(z => '<div><b>' + esc((kdir(z.kid) || {}).name || '') + '</b>' + (all.length > 1 ? ' <span class="small muted">· ' + esc(brandOf(c, z.svc)) + '</span>' : '') + reelBlock(c, z.kid, z.svc) + '</div>').join('') + '</div>';
+  if (revList.length) h += '<div class="card stack revcard" style="border-color:#efdcbc"><h2 style="margin:0">Reels waiting for your review</h2>' + revList.map(z => '<div><b>' + esc((kdir(z.kid) || {}).name || '') + '</b>' + (all.length > 1 ? ' <span class="small muted">· ' + esc(brandOf(c, z.svc)) + '</span>' : '') + reelBlock(c, z.kid, z.svc) + '</div>').join('') + '</div>';
   // choosing from the shortlist: one compact card at the bottom, folded away once the KOMs are chosen
   let slH = '';
   { const open = cl && (!lim || picked.length < lim), rest = list.filter(z => z.state !== 'picked');
@@ -3082,6 +3082,34 @@ const TOURS = {
     ['#tk-comments', 'Comments', 'Ask a question or give feedback here, so it stays with the work.'],
     ['#tk-main', 'Your decision', 'Approve the work, or request changes with a comment saying what to change. Each piece includes 2 rounds of changes.']
   ],
+  // the first time a client opens each page, a short tour of that page
+  coverview: [
+    ['.seg[aria-label="Brand"]', 'Your brand', 'You start on the brand you look after. Tap the other brand to see its work, or All to see everything.'],
+    ['.pcards', 'Your projects', 'Each project with us, how far along it is, and how many things are waiting for you. Tap one to open it.'],
+    ['.covgrid .cabox', 'Waiting for you', 'What needs you now: a visit time to confirm, a reel or a piece of work to approve, or something to send us. Tap the button beside it to go straight there.'],
+    ['.obar', 'Progress', 'How much of the project is done.'],
+    ['.ctl', 'Recent updates', 'The latest news on your project, newest first. The bell at the top keeps the full list.'],
+    ['.clinks', 'Shortcuts', 'Jump to your deliverables, files, activity or invoices.']
+  ],
+  ckoms: [
+    ['.ktiles', 'Your campaign at a glance', 'How many KOMs are chosen, visits done, reels posted, and reels waiting for your review.'],
+    ['details', 'About the campaign', 'What the KOMs receive, what we ask of them, and the media brief for each brand.'],
+    ['main .chips', 'Brands', 'Show one brand or both. Each KOM can work on SkinLab, TrichoLab or both.'],
+    ['.revcard', 'Reels waiting for your review', 'Watch the draft, then Approve it, Ask a question, or Ask for changes. Each reel includes 2 rounds of changes.'],
+    ['.komcard .khead', 'Each KOM', 'Tap a KOM, then a brand, to see her appointments and content. Steps marked You are yours: confirming a visit time with the outlet or reviewing her reel. Appointments and Content open and close with a tap.']
+  ],
+  ccal: [
+    ['.caltop', 'Month or agenda', 'Move between months with the arrows, choose one project or all of them, and switch between the month view and a list (Agenda).'],
+    ['.callayers', 'Show or hide', 'Tap a label to hide or show it: appointments, live streams, posting dates and deadlines.'],
+    ['.calq', 'Visit times to confirm', 'When we propose times for a KOM visit, they show here. Tap Confirm on the time that works, or suggest another time.'],
+    ['.calgrid', 'The month', 'Tap anything on the calendar to open it.']
+  ],
+  ctasks: [
+    ['.cabox', 'For your KOM campaign', 'Visit times to confirm and reels to review, with a button to go straight to each.'],
+    ['.wsselect', 'Choose a deliverable', 'See the tasks for one service, month by month, or all of them.'],
+    ['.chips', 'Filter', 'My tasks are waiting for you. Ready for approval is finished work for you to check. Tap a filter to see only those.'],
+    ['.tlist', 'Your tasks', 'Open a task to see the files, approve it, ask for changes or leave a comment.']
+  ],
   cinv: [
     ['.invtbl', 'Your invoices', 'One for each month of your contract, plus any ad spend invoices.'],
     ['.invtbl .ist', 'Status', 'Sent means it is ready for payment. Pending invoices are for later months and are sent nearer the time. Paid invoices show the date and how they were paid.'],
@@ -3110,14 +3138,14 @@ function drawTour() {
   let box = document.getElementById('tour');
   if (!S.tour && !S.tourChecked && D.tours) { S.tourChecked = true; const k = tourKind(); if (k && !D.tours[k] && !S.modal && !S.drawer) S.tour = { kind: k, i: 0 }; }
   if (!S.tour && D.tours && D.tours[tourKind()] && !S.modal && !S.drawer) {
-    const pk = S.role === 'client' ? (S.ptab === 'task' ? 'ctask' : S.ptab === 'invoices' ? 'cinv' : '') : isAdmin() ? '' : S.view === 'earnings' ? 'payouts' : S.view === 'task' ? 'task' : '';
-    if (pk && !D.tours[pk]) S.tour = { kind: pk, i: 0 };
+    const pk = S.role === 'client' ? ({ task: 'ctask', invoices: 'cinv', overview: 'coverview', koms: 'ckoms', calendar: 'ccal', tasks: 'ctasks' })[S.ptab] || '' : isAdmin() ? '' : S.view === 'earnings' ? 'payouts' : S.view === 'task' ? 'task' : '';
+    if (pk && !D.tours[pk] && S.tourEndTab !== S.ptab) S.tour = { kind: pk, i: 0 };
   }
   if (!S.tour) { if (box) box.remove(); return; }
   const steps = tourSteps(); if (!steps.length) { S.tour = null; if (box) box.remove(); return; }
   if (S.tour.i >= steps.length) S.tour.i = steps.length - 1;
   const [sel, h, t] = steps[S.tour.i], el = tourEl(sel);
-  el.scrollIntoView({ block: 'nearest', inline: 'center' });
+  { const r0 = el.getBoundingClientRect(); el.scrollIntoView({ block: r0.top < 70 || r0.bottom > innerHeight - 220 ? (r0.height > innerHeight / 2 ? 'start' : 'center') : 'nearest', inline: 'center' }); }
   const r = el.getBoundingClientRect(), pad = 6, W = innerWidth, H = innerHeight, tw = Math.min(340, W - 24), below = r.bottom + 190 < H || r.top < 200;
   const left = Math.max(12, Math.min(W - tw - 12, r.left + r.width / 2 - tw / 2)), top = below ? Math.min(H - 180, r.bottom + 14) : Math.max(12, r.top - 14 - 170);
   if (!box) { box = document.createElement('div'); box.id = 'tour'; document.body.appendChild(box); }
@@ -3863,7 +3891,7 @@ const ACT = {
   },
   'tour-next'() { const n = tourSteps().length; if (S.tour.i < n - 1) { S.tour.i++; drawTour(); return 'skip'; } return ACT['tour-skip'](); },
   'tour-back'() { S.tour.i = Math.max(0, S.tour.i - 1); drawTour(); return 'skip'; },
-  'tour-skip'() { const k = S.tour && S.tour.kind; S.tour = null; if (k && !(D.tours || {})[k]) { D.tours = Object.assign({}, D.tours, { [k]: true }); api('tour-done', { kind: k }, { quiet: true }); } drawTour(); return 'skip'; },
+  'tour-skip'() { const k = S.tour && S.tour.kind; S.tour = null; S.tourEndTab = S.role === 'client' ? S.ptab : ''; if (k && !(D.tours || {})[k]) { D.tours = Object.assign({}, D.tours, { [k]: true }); api('tour-done', { kind: k }, { quiet: true }); } drawTour(); return 'skip'; },
   'tour-start'() { S.menu = null; S.tour = { kind: tourKind(), i: 0 }; },
   'tour-pay'() { S.tour = { kind: 'payouts', i: 0 }; },
   'tour-pay-go'() { S.view = 'earnings'; render(); S.tour = { kind: 'payouts', i: 0 }; },
