@@ -435,6 +435,22 @@ const igEng = g => g && g.eng !== null && g.eng !== undefined ? g.eng : g && z0(
 const fbEng = g => g && g.eng !== null && g.eng !== undefined ? g.eng : g && z0(g.viewers) ? (z0(g.likes) + z0(g.comments) + z0(g.shares)) / z0(g.viewers) * 100 : null;
 const hasVals = g => !!g && Object.values(g).some(v => v !== null && v !== undefined);
 function repTotals(r) { const t = { views: 0, likes: 0, comments: 0, shares: 0, saves: 0 }; (r.posts || []).forEach(q => { ['views', 'likes', 'comments', 'shares'].forEach(k => { t[k] += z0((q.ig || {})[k]) + z0((q.fb || {})[k]); }); t.saves += z0((q.ig || {}).saves); }); return t; }
+// a month's average engagement on each platform (the average of its posts)
+const repEngAvg = (r, net) => { const v = (r.posts || []).map(q => net === 'ig' ? (hasVals(q.ig) ? igEng(q.ig) : null) : (hasVals(q.fb) ? fbEng(q.fb) : null)).filter(x => x !== null && x !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+function repCompare(c, cur) {
+  const all = Object.keys(c.reports || {}).filter(k => S.role !== 'client' || c.reports[k].pub).sort(), i = all.indexOf(cur), end = Math.max(i + 1, all.length), ks = all.slice(Math.max(0, Math.min(i, end - 6)), Math.min(end, Math.max(i, 0) + 6)).slice(-6);
+  if (ks.length < 2) return '<div class="card stack"><h2 style="margin:0">Month by month</h2><p class="small muted" style="margin:0">' + (S.role === 'client' ? 'From next month, you will see each month side by side here, with the change from the month before.' : 'Once there is a second month, the months show side by side here, with the change from the month before.') + '</p></div>';
+  const R = ks.map(k => c.reports[k]), T = R.map(repTotals);
+  const chg = (a, b) => a === null || b === null ? '' : a > b ? ' <span class="ok">▲</span>' : a < b ? ' <span class="goldtxt">▼</span>' : '';
+  const rowN = (l, k) => '<tr><td>' + l + '</td>' + T.map((t, j) => '<td class="' + (ks[j] === cur ? 'cur' : '') + '">' + nf(t[k]) + (j ? chg(t[k], T[j - 1][k]) : '') + '</td>').join('') + '</tr>';
+  const rowE = (l, net) => { const v = R.map(r => repEngAvg(r, net)); return '<tr><td>' + l + '</td>' + v.map((x, j) => '<td class="' + (ks[j] === cur ? 'cur' : '') + '">' + pf(x) + (j ? chg(x, v[j - 1]) : '') + '</td>').join('') + '</tr>'; };
+  const sp = ks.map(k => repAdSpend(c, k));
+  return '<div class="card stack"><h2 style="margin:0">Month by month</h2><div class="rcmpwrap"><table class="rcmp"><thead><tr><th></th>' + ks.map(k => '<th class="' + (k === cur ? 'cur' : '') + '">' + MONTHS[Number(k.slice(5)) - 1].slice(0, 3) + ' ' + k.slice(2, 4) + '</th>').join('') + '</tr></thead><tbody>' +
+    '<tr><td>Posts</td>' + R.map((r, j) => '<td class="' + (ks[j] === cur ? 'cur' : '') + '">' + (r.posts || []).length + '</td>').join('') + '</tr>' +
+    rowN('Views', 'views') + rowN('Likes', 'likes') + rowN('Comments', 'comments') + rowN('Shares', 'shares') + rowN('Saves', 'saves') + rowE('Instagram engagement (average)', 'ig') + rowE('Facebook engagement (average)', 'fb') +
+    (sp.some(v => v !== null) ? '<tr><td>Ads spent</td>' + sp.map((v, j) => '<td class="' + (ks[j] === cur ? 'cur' : '') + '">' + (v !== null ? m2(v) : '—') + '</td>').join('') + '</tr>' : '') +
+    '</tbody></table></div><p class="small muted" style="margin:0">Up to the last 6 months. Tap a month at the top to open its full report.</p></div>';
+}
 const repAdSpend = (c, ym) => { const r = (c.reports || {})[ym] || {}; if (r.ads && r.ads.spend !== null && r.ads.spend !== undefined) return r.ads.spend; const mo = ((c.ads || {}).months || {})[ym]; return mo && mo.spentGross !== undefined ? mo.spentGross : null; };
 function shrinkCover(file) {
   return new Promise((res, rej) => { const fr = new FileReader(); fr.onerror = () => rej(new Error('unreadable')); fr.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 480 / img.width, 600 / img.height), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h); res(cv.toDataURL('image/jpeg', 0.8)); }; img.onerror = () => rej(new Error('not an image')); img.src = fr.result; }; fr.readAsDataURL(file); });
@@ -465,7 +481,7 @@ function repView(c, r) {
   const cpr = spend !== null && z0(A.results) ? spend / z0(A.results) : null, lab = r.adsLabel || 'Results';
   const ads = adsOn ? '<div class="card stack"><h2 style="margin:0">Ads</h2><div class="rtiles">' + [['Spent', spend !== null ? m2(spend) : '—'], ['Reach', nf(A.reach)], ['Impressions', nf(A.impressions)], ['Clicks', nf(A.clicks)], [lab, nf(A.results)], ['Cost per ' + (r.adsLabel ? r.adsLabel.toLowerCase().replace(/s$/, '') : 'result'), cpr !== null ? m2(cpr) : '—']].filter(([, v]) => v !== '—').map(([l, v]) => '<div class="rtile"><span class="small muted">' + esc(l) + '</span><b class="num">' + v + '</b></div>').join('') + '</div>' + (r.adsNote ? '<p style="margin:0;white-space:pre-wrap">' + esc(r.adsNote) + '</p>' : '') + '</div>' : '';
   return '<div class="stack" style="gap:16px"><div class="card stack"><div class="row between"><h2 style="margin:0">' + esc(mon) + '</h2><span class="small muted">' + (r.posts || []).length + ' post' + ((r.posts || []).length === 1 ? '' : 's') + '</span></div>' + (r.summary ? '<p style="margin:0;white-space:pre-wrap">' + esc(r.summary) + '</p>' : '') +
-    '<div class="rtiles">' + tile('views', 'Views') + tile('likes', 'Likes') + tile('comments', 'Comments') + tile('shares', 'Shares') + tile('saves', 'Saves') + '</div></div>' +
+    '<div class="rtiles">' + tile('views', 'Views') + tile('likes', 'Likes') + tile('comments', 'Comments') + tile('shares', 'Shares') + tile('saves', 'Saves') + '</div></div>' + repCompare(c, r.ym) +
     (posts ? '<h2 style="margin:4px 0 -4px">Posts</h2>' + posts : '') + ads +
     '<p class="small muted" style="margin:0">' + (r.source ? esc(r.source) + '. ' : '') + 'Engagement is interactions divided by reach (Instagram) or by viewers (Facebook).</p></div>';
 }
@@ -1606,7 +1622,7 @@ const HELP = {
     ]],
     ['Deliverables and tasks', [
       ['Why do I only see one brand?', 'If your team splits the brands (for example SkinLab and TrichoLab), you start on the brand you look after, and you get its emails. Use the brand buttons at the top of Tasks or Overview to see the other brand, or All to see everything. Another person\'s task shows For (her name); you can still act on it if she is away, and it is recorded as done for her.'],
-      ['Where is my monthly report?', 'Under Reports. Each month shows your views, likes, comments, shares and saves, how each post did on Instagram and Facebook (with its cover), and your ads. Tap an earlier month to compare. We email you when a new month is ready.'],
+      ['Where is my monthly report?', 'Under Reports. Each month shows your views, likes, comments, shares and saves, how each post did on Instagram and Facebook (with its cover), and your ads. Month by month puts the last 6 months side by side, with arrows for what went up or down, and each total shows the change from the month before. Tap a month at the top to open its full report. We email you when a new month is ready.'],
       ['What are deliverables?', 'Your work, grouped by service, with one set for every month. Choose a service to see its months and the tasks in each.'],
       ['How do I approve work?', 'Anything waiting for you shows on your Overview, with a count beside it. Open the task, look through the attached files, then click Approve, or Request changes with a comment saying what to change.'],
       ['What do the task statuses mean?', 'My task: we need something from you, such as a draft, login details or a review. Ready for approval: the work is done and waiting for you to approve it or ask for changes. Not started and In progress: Gioia is on it, nothing needed from you. Completed: all done.'],

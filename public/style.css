@@ -1423,3 +1423,12 @@ select[data-kfsel="camp"]{max-width:300px}
 .rrow.reng{border-top:1px solid var(--line);margin-top:4px;padding-top:7px;font-weight:600}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 12px}
 @media (max-width:640px){.rpost{grid-template-columns:1fr}.rpost .rcover{max-width:240px}}
+.rbox{display:flex;flex-direction:column}
+.rrow.reng{margin-top:auto}
+.rbh+.rrow{margin-top:0}
+.rcmp{width:100%;border-collapse:collapse;font-size:14px}
+.rcmp th,.rcmp td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.rcmp th:first-child,.rcmp td:first-child{text-align:left}
+.rcmp thead th{font-weight:600;color:var(--muted)}
+.rcmp td.cur,.rcmp th.cur{background:#fbf6ea;font-weight:600;color:inherit}
+.rcmpwrap{overflow-x:auto}
