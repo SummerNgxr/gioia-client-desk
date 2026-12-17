@@ -1435,3 +1435,13 @@ select[data-kfsel="camp"]{max-width:300px}
 /* the visit form's actions sit on one line on wider screens */
 @media (min-width:560px){.stseg{flex-wrap:nowrap}.stseg button{white-space:nowrap;padding:7px 11px;font-size:14px}}
 .stseg:has(button:nth-child(4)){flex-wrap:wrap}
+
+/* month-by-month bar charts on reports */
+.rcharts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.rchart{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:12px;padding:10px 12px 6px}
+.rchart svg{width:100%;height:auto;overflow:visible}
+.rchart rect{fill:var(--line)}
+.rchart rect.on{fill:var(--accent,#1f4d3a)}
+.rchart .rax{stroke:var(--line);stroke-width:1}
+.rchart text{font-size:10px;text-anchor:middle;fill:currentColor}
+.rchart text.rm{opacity:.6}

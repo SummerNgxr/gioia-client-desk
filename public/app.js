@@ -446,11 +446,24 @@ function repCompare(c, cur) {
   const rowN = (l, k) => '<tr><td>' + l + '</td>' + T.map((t, j) => '<td class="' + (ks[j] === cur ? 'cur' : '') + '">' + nf(t[k]) + (j ? chg(t[k], T[j - 1][k]) : '') + '</td>').join('') + '</tr>';
   const rowE = (l, net) => { const v = R.map(r => repEngAvg(r, net)); return '<tr><td>' + l + '</td>' + v.map((x, j) => '<td class="' + (ks[j] === cur ? 'cur' : '') + '">' + pf(x) + (j ? chg(x, v[j - 1]) : '') + '</td>').join('') + '</tr>'; };
   const sp = ks.map(k => repAdSpend(c, k));
-  return '<div class="card stack"><h2 style="margin:0">Month by month</h2><div class="rcmpwrap"><table class="rcmp"><thead><tr><th></th>' + ks.map(k => '<th class="' + (k === cur ? 'cur' : '') + '">' + MONTHS[Number(k.slice(5)) - 1].slice(0, 3) + ' ' + k.slice(2, 4) + '</th>').join('') + '</tr></thead><tbody>' +
+  const leads = R.map(r => r.ads && r.ads.results !== null && r.ads.results !== undefined ? r.ads.results : null), pct = v => (Math.round(v * 10) / 10) + '%', n0 = v => nf(Math.round(v)), mny = v => '$' + Math.round(v).toLocaleString('en-SG');
+  const charts = '<div class="rcharts">' + repChart('Views', ks, cur, T.map(t => t.views), n0) + repChart('Likes, comments, shares and saves', ks, cur, T.map(t => t.likes + t.comments + t.shares + t.saves), n0) + repChart('Instagram engagement (average)', ks, cur, R.map(r => repEngAvg(r, 'ig')), pct) + repChart('Facebook engagement (average)', ks, cur, R.map(r => repEngAvg(r, 'fb')), pct) + repChart('Ads spent', ks, cur, sp, mny) + repChart(R.find(r => r.adsLabel) ? R.find(r => r.adsLabel).adsLabel + ' from ads' : 'Results from ads', ks, cur, leads, n0) + '</div>';
+  return '<div class="card stack"><h2 style="margin:0">Month by month</h2>' + charts + '<div class="rcmpwrap"><table class="rcmp"><thead><tr><th></th>' + ks.map(k => '<th class="' + (k === cur ? 'cur' : '') + '">' + MONTHS[Number(k.slice(5)) - 1].slice(0, 3) + ' ' + k.slice(2, 4) + '</th>').join('') + '</tr></thead><tbody>' +
     '<tr><td>Posts</td>' + R.map((r, j) => '<td class="' + (ks[j] === cur ? 'cur' : '') + '">' + (r.posts || []).length + '</td>').join('') + '</tr>' +
     rowN('Views', 'views') + rowN('Likes', 'likes') + rowN('Comments', 'comments') + rowN('Shares', 'shares') + rowN('Saves', 'saves') + rowE('Instagram engagement (average)', 'ig') + rowE('Facebook engagement (average)', 'fb') +
     (sp.some(v => v !== null) ? '<tr><td>Ads spent</td>' + sp.map((v, j) => '<td class="' + (ks[j] === cur ? 'cur' : '') + '">' + (v !== null ? m2(v) : '—') + '</td>').join('') + '</tr>' : '') +
+    (leads.some(v => v !== null) ? '<tr><td>' + esc(R.find(r => r.adsLabel) ? R.find(r => r.adsLabel).adsLabel : 'Results') + ' from ads</td>' + leads.map((v, j) => '<td class="' + (ks[j] === cur ? 'cur' : '') + '">' + (v !== null ? nf(v) : '—') + (j && v !== null ? chg(v, leads[j - 1]) : '') + '</td>').join('') + '</tr>' : '') +
     '</tbody></table></div><p class="small muted" style="margin:0">Up to the last 6 months. Tap a month at the top to open its full report.</p></div>';
+}
+// small bar charts for the month-by-month view: one bar per month, the open month highlighted
+function repChart(title, ks, cur, vals, fmt) {
+  if (!vals.some(v => v !== null && v !== undefined)) return '';
+  const W = 260, H = 120, top = 18, bot = 20, n = ks.length, mx = Math.max(...vals.map(v => v || 0)) || 1, gap = 10, bw = Math.min(38, (W - gap * (n + 1)) / n), x0 = (W - (bw * n + gap * (n - 1))) / 2;
+  const bars = vals.map((v, j) => { const h = v ? (H - top - bot) * v / mx : 0, x = x0 + j * (bw + gap), y = H - bot - h, on = ks[j] === cur;
+    return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(h, v === 0 ? 1 : 0).toFixed(1) + '" rx="3" class="' + (on ? 'on' : '') + '"><title>' + esc(MONTHS[Number(ks[j].slice(5)) - 1] + ': ' + (v === null || v === undefined ? '—' : fmt(v))) + '</title></rect>' +
+      '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" class="rv">' + (v === null || v === undefined ? '—' : esc(fmt(v))) + '</text>' +
+      '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 5) + '" class="rm">' + MONTHS[Number(ks[j].slice(5)) - 1].slice(0, 3) + '</text>'; }).join('');
+  return '<div class="rchart"><span class="small muted">' + esc(title) + '</span><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(title) + '">' + '<line x1="0" x2="' + W + '" y1="' + (H - bot) + '" y2="' + (H - bot) + '" class="rax"/>' + bars + '</svg></div>';
 }
 const repAdSpend = (c, ym) => { const r = (c.reports || {})[ym] || {}; if (r.ads && r.ads.spend !== null && r.ads.spend !== undefined) return r.ads.spend; const mo = ((c.ads || {}).months || {})[ym]; return mo && mo.spentGross !== undefined ? mo.spentGross : null; };
 function shrinkCover(file) {
