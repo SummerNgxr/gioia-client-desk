@@ -2869,6 +2869,11 @@ function smallModal(M) {
     const c = client(), t = c.tasks.find(z => z.id === M.id), later = Array.from({ length: c.quote.months - t.m }, (_, k) => t.m + 1 + k);
     return wrap('Postpone task', '<p class="small muted" style="margin:0">Move “' + esc(t.title) + '” from ' + esc(mName(c, t.m)) + ' to a later month.' + (t.due ? ' Its due date moves with it.' : '') + '</p><div class="field"><label for="tp-to">Postpone to</label><select id="tp-to">' + later.map(x => '<option value="' + x + '">' + mName(c, x) + (inv(c, x).status === 'paid' ? '' : ' (locked until paid)') + '</option>').join('') + '</select></div>', 'tpost-go', 'Postpone');
   }
+  if (M.kind === 'logo') {
+    const c = cAll().find(z => z.id === M.cid) || client();
+    return '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:440px"><h2>Logo for ' + esc(c.company) + '</h2><div class="row" style="gap:16px;flex-wrap:nowrap">' + logoTile(c.company, c.logo, 'width:72px;height:72px;font-size:24px;border-radius:14px') + '<p class="small muted" style="margin:0">Shown on the client\'s projects, invoices list and in their portal. A square PNG or JPG works best.</p></div>' +
+      '<div class="stack" style="gap:8px"><label class="btn" style="cursor:pointer;justify-content:center">' + I('upload', 'sm') + (c.logo ? 'Upload a new logo' : 'Upload the logo') + '<input type="file" data-logofile="1" accept="image/*" hidden></label>' + (c.logo ? btn('Remove the logo', 'logo-remove', {}, 'quiet') : '') + '</div><div class="row">' + btn('Done', 'close-modal', {}, 'quiet') + '</div></div></div>';
+  }
   if (M.kind === 'photo' && M.for) {
     const f = M.for, big = '<span class="av pic xl">' + picImg(f.pic, f.name) + '</span>';
     return '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:440px"><h2>Photo for ' + esc(f.name) + '</h2><div class="row" style="gap:16px;flex-wrap:nowrap">' + big + '<p class="small muted" style="margin:0">Upload a photo for them, or go back to the photo from their Google account (picked up when they sign in).</p></div>' +
