@@ -1445,3 +1445,9 @@ select[data-kfsel="camp"]{max-width:300px}
 .rchart .rax{stroke:var(--line);stroke-width:1}
 .rchart text{font-size:10px;text-anchor:middle;fill:currentColor}
 .rchart text.rm{opacity:.6}
+
+/* the folded Monthly Comparison Report */
+.rfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rfold>summary::-webkit-details-marker{display:none}
+.rfold>summary svg{transform:rotate(90deg);transition:transform .15s}
+.rfold[open]>summary svg{transform:rotate(-90deg)}
