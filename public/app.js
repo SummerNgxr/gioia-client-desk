@@ -303,10 +303,10 @@ const cWaitN = p => { const w = cWaiting(p); return w.awaiting.length + w.tosend
 // the client's projects as a row of buttons at the top of every page, with what is waiting in each; Overview also offers All projects
 function projBar(c) {
   const ps = S.clients; if (ps.length < 2) return '';
-  const all = S.ptab === 'overview' && cProjects().length > 1 && S.pall !== false;
+  const all = ['overview', 'tasks'].includes(S.ptab) && cProjects().length > 1 && S.pall !== false;
   const chip = (on, a, d, label, extra) => '<button class="pbchip' + (on ? ' on' : '') + '" data-a="' + a + '"' + Object.keys(d).map(k => ' data-' + k + '="' + esc(d[k]) + '"').join('') + ' aria-pressed="' + on + '">' + label + (extra || '') + '</button>';
   return '<nav class="projbar" aria-label="Your projects"><span class="pblab">' + I('layers', 'sm') + 'Projects</span><div class="pbrow">' +
-    (S.ptab === 'overview' && cProjects().length > 1 ? chip(all, 'pb-all', {}, 'All projects', (n => n ? '<span class="pbn">' + n + '</span>' : '')(cProjects().reduce((a, p) => a + cWaitN(p), 0))) : '') +
+    (['overview', 'tasks'].includes(S.ptab) && cProjects().length > 1 ? chip(all, 'pb-all', {}, 'All projects', (n => n ? '<span class="pbn">' + n + '</span>' : '')(cProjects().reduce((a, p) => a + cWaitN(p), 0))) : '') +
     ps.map(p => { const n = hasAccess(p) ? cWaitN(p) : 0, newp = !hasAccess(p) && ['sent', 'changes'].includes(p.quote.status); return chip(!all && p.id === c.id, 'pb-go', { cid: p.id }, esc(pname(p)), n ? '<span class="pbn">' + n + '</span>' : newp ? '<span class="pbnew">New proposal</span>' : ''); }).join('') + '</div></nav>';
 }
 function clientHome() {
@@ -639,7 +639,7 @@ function taskRow(c, t, mode) {
   const sm2 = staged(t) && cs ? (cs.owner === 'client' ? null : member(cs.assignee)) : null;
   const who = (staged(t) && cs ? cs.owner === 'client' : t.owner === 'client') ? esc(cWho(c, tB(c, t))) : esc(sm2 ? sm2.name : m ? m.name : staged(t) && cs ? 'Team' : 'Unassigned');
   const late = t.due && t.due < TODAY && t.status !== 'done';
-  return '<div class="tli" data-a="task" data-id="' + t.id + '" data-cid="' + c.id + '"><span class="ticon">' + I(svcIcon(t.svc)) + '</span><div class="stack" style="gap:4px;min-width:0"><b>' + esc(t.title) + '</b><span class="small muted clamp">' + esc(sub) + '</span>' + (t.post && t.post.date ? '<span class="small" style="color:' + (t.post.pub ? 'var(--ok)' : t.post.date < TODAY ? 'var(--warn)' : 'var(--muted)') + '">' + I(t.post.pub ? 'tick' : 'send', 'sm') + ' ' + (t.post.pub ? 'Published · ' : 'Goes live ') + dshort(t.post.date) + (t.post.platform ? ' · ' + esc(t.post.platform) : '') + '</span>' : '') + '<span>' + ctl + '</span></div>' +
+  return '<div class="tli" data-a="task" data-id="' + t.id + '" data-cid="' + c.id + '"><span class="ticon">' + I(svcIcon(t.svc)) + '</span><div class="stack" style="gap:4px;min-width:0"><b>' + esc(t.title) + '</b>' + (mode === 'proj' ? '<span><span class="ptag">' + esc(pname(c)) + '</span></span>' : '') + '<span class="small muted clamp">' + esc(sub) + '</span>' + (t.post && t.post.date ? '<span class="small" style="color:' + (t.post.pub ? 'var(--ok)' : t.post.date < TODAY ? 'var(--warn)' : 'var(--muted)') + '">' + I(t.post.pub ? 'tick' : 'send', 'sm') + ' ' + (t.post.pub ? 'Published · ' : 'Goes live ') + dshort(t.post.date) + (t.post.platform ? ' · ' + esc(t.post.platform) : '') + '</span>' : '') + '<span>' + ctl + '</span></div>' +
     '<span class="row small c3" style="gap:8px;flex-wrap:nowrap">' + (mode === 'both' ? '<span class="tlic-logo" title="' + esc(c.company) + '">' + logoTile(c.company, c.logo, 'width:22px;height:22px;font-size:8px;border-radius:5px') + '</span>' + '<span class="muted clamp1">' + esc(pname(c)) + '</span><span class="tli-who" title="' + who + '">' + whoAv(c, t, 'sm') + '</span>' : mode === 'client' ? '<span class="tlic-logo" title="' + esc(c.company) + '">' + logoTile(c.company, c.logo, 'width:22px;height:22px;font-size:8px;border-radius:5px') + '</span>' + '<span class="muted">' + esc(pname(c)) + '</span>' : whoAv(c, t) + '<span class="tli-wname">' + who + '</span>') + '</span><span class="row small c4" style="gap:8px;flex-wrap:nowrap' + (late ? ';color:var(--crit);font-weight:600' : '') + '">' + (mode === 'both' ? '<span class="tli-who2" title="' + who + '">' + whoAv(c, t, 'sm') + '</span>' : '') + (t.due ? I('cal', 'sm') + '<span class="dlong">' + dlong(t.due) + '</span><span class="dshort">' + dshort(t.due) + '</span>' : '<span class="muted">No due date</span>') + '</span>' + I('chev', 'sm') + '</div>';
 }
 function taskTable(rows, mode) {
@@ -1932,6 +1932,16 @@ function portalMonths(c, s) {
   if (i && i.status === 'paid') return { m, tabs, locked: '' };
   return { m, tabs, locked: '<div class="lockbox">' + I('clock') + '<h2>' + esc(mName(c, m)) + ' is locked</h2><p>This month unlocks as soon as invoice <b>' + esc(m > 1 && inv(c, m - 1) ? inv(c, m - 1).no : i ? i.no : '') + '</b>' + (m > 1 && inv(c, m - 1) ? ' for ' + esc(mName(c, m - 1)) + ' (' + sm(invTotal(c, m - 1)) + ')' : i ? ' (' + sm(invTotal(c, m)) + ')' : '') + ' is paid.' + (planned.length ? ' Here is what is planned:' : '') + '</p>' + (planned.length ? '<ul class="planned">' + planned.map(t => '<li>' + esc(t.title) + '</li>').join('') + '</ul>' : '') + (i && i.status !== 'void' ? '<div>' + btn(I('doc', 'sm') + 'View invoice', 'doc', { type: 'inv', m, cid: c.id }, 'ghost') + '</div>' : '') + '</div>' };
 }
+// Tasks across all of the client's projects (the default when there is more than one); a project at the top shows just that one
+function portalTasksAll(c) {
+  const ps = cProjects().filter(p => hasAccess(p)), multi = ps.length > 1;
+  const rows = ps.flatMap(p => p.tasks.filter(t => canSee(p, t) && inSel(everyone(p), tB(p, t))).map(t => ({ c: p, t }))).sort((a, b) => cRank(a.t) - cRank(b.t) || ((a.t.due || '9') < (b.t.due || '9') ? -1 : 1));
+  const shown = S.ptg ? rows.filter(r => tGroup(r.t) === S.ptg) : rows;
+  const kts = ps.map(p => { const kt = komTodos(p, everyone(p)); return kt.length ? komTodoRows(p, kt.map(x => Object.assign({}, x, { sub: (multi ? pname(p) + ' · ' : '') + x.sub }))) : ''; }).join('');
+  return '<div class="row between" style="align-items:flex-end"><div><h1>Tasks</h1><p class="muted" style="margin:4px 0 0">Everything across your ' + ps.length + ' projects. Choose a project at the top to see just that one, with its deliverables.</p></div>' + mineToggle(c) + '</div>' +
+    (kts ? '<div class="card cabox"><h3 style="margin:0 0 6px">For your KOM campaign</h3>' + kts + '</div>' : '') +
+    chipsHtml(rows.map(r => r.t), S.ptg, 'p-group', CGROUPS) + taskTable(shown, 'proj');
+}
 function portalTasks(c) {
   const ids = wsList(c).map(s => s.id); if (S.pws && !ids.includes(S.pws)) S.pws = '';
   const ps = S.pws ? ql(c, S.pws) : null, pm = ps && ps.billing === 'monthly' && !ps.adhoc ? portalMonths(c, ps) : null;
@@ -1953,7 +1963,7 @@ function portalShell() {
   }
   const ev = everyone(c), awaiting = open.filter(t => t.status === 'awaiting' && inSel(ev, tB(c, t))), tosend = open.filter(t => ['cdraft', 'creview'].includes(t.status) && inSel(ev, tB(c, t))), kt = komTodos(c, ev);
   // the badges always count the person's own items
-  const mA = open.filter(t => t.status === 'awaiting' && ownT(c, t)).length, mT = open.filter(t => ['cdraft', 'creview'].includes(t.status) && ownT(c, t)).length, mK = komTodos(c).length, n = cProjects().length > 1 ? cProjects().reduce((a, p) => a + cWaitN(p), 0) : mA + mT + mK;
+  const mA = open.filter(t => t.status === 'awaiting' && ownT(c, t)).length, mT = open.filter(t => ['cdraft', 'creview'].includes(t.status) && ownT(c, t)).length, mK = komTodos(c).length, tN = cProjects().length > 1 && S.pall !== false ? cProjects().reduce((z, p) => { const w = cWaiting(p); return z + w.awaiting.length + w.kt.length; }, 0) : mA + mK, n = cProjects().length > 1 ? cProjects().reduce((a, p) => a + cWaitN(p), 0) : mA + mT + mK;
   const rp = L.renewals(c).find(r => ['sent', 'changes', 'declined'].includes(r.status)) || (S.ptab === 'renewal' && L.renewals(c).filter(r => r.status === 'accepted').pop());
   if (S.ptab === 'renewal' && !rp) S.ptab = 'overview';
   const tabs = [['overview', 'Overview', 'home'], ...(rp ? [['renewal', 'Renewal proposal', 'refresh']] : []), ...(komOn(c) ? [['koms', 'KOMs', 'camera']] : []), ['calendar', 'Calendar', 'cal'], ['workspaces', 'Deliverables', 'layers'], ['tasks', 'Tasks', 'check'], ['files', 'Files', 'folder'], ['invoices', 'Invoices', 'receipt'], ...(c.quote.status === 'accepted' ? [['proposal', 'Proposal', 'doc']] : []), ['details', 'My details', 'user'], ['help', 'Help', 'help']];
@@ -1966,14 +1976,14 @@ function portalShell() {
   else if (S.ptab === 'renewal') body = proposalPage(c, rp);
   else if (S.ptab === 'proposal') body = proposalPage(c, null, true);
   else if (S.ptab === 'workspaces') body = '<h1>Deliverables</h1>' + wsCards(c);
-  else if (S.ptab === 'tasks') body = portalTasks(c);
+  else if (S.ptab === 'tasks') body = cProjects().length > 1 && S.pall !== false ? portalTasksAll(c) : portalTasks(c);
   else if (S.ptab === 'koms') body = '<h1>KOMs</h1>' + (komOn(c) ? komTab(c) : '<p class="muted">This project has no KOMs.</p>');
   else if (S.ptab === 'calendar') body = '<div class="row between" style="align-items:flex-end"><h1>Calendar</h1>' + mineToggle(c) + '</div>' + calendarHtml('client');
   else if (S.ptab === 'files') body = '<h1>Files</h1>' + filesTab(c);
   else if (S.ptab === 'invoices') body = '<h1>Invoices</h1>' + invoicesTab(c, true);
   else if (S.ptab === 'help') body = helpPage();
   else body = '<h1>My details</h1><div class="card stack" style="max-width:560px">' + field('d-company', 'Company', c.company) + field('d-contact', 'Contact person', c.contact) + field('d-phone', 'Phone', c.phone) + field('d-website', 'Website', c.website) + '<p class="small muted" style="margin:0">Signed in with Google.</p><div>' + btn('Save details', 'save-details') + '</div></div>' + emailPrefCard();
-  const side = '<aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + tabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (curTab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span>' + (k === 'renewal' && rp.status === 'sent' ? '<span class="badge">1</span>' : k === 'overview' && n ? '<span class="badge">' + n + '</span>' : k === 'tasks' && mA + mK ? '<span class="badge">' + (mA + mK) + '</span>' : k === 'koms' && mK ? '<span class="badge">' + mK + '</span>' : '') + '</button>').join('') + '</aside>';
+  const side = '<aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Client portal</span></div><div class="sidelab">' + esc(c.company) + '</div>' + tabs.map(([k, l, ic]) => '<button class="nav" data-a="ptab" data-t="' + k + '" aria-current="' + (curTab === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span>' + (k === 'renewal' && rp.status === 'sent' ? '<span class="badge">1</span>' : k === 'overview' && n ? '<span class="badge">' + n + '</span>' : k === 'tasks' && tN ? '<span class="badge">' + tN + '</span>' : k === 'koms' && mK ? '<span class="badge">' + mK + '</span>' : '') + '</button>').join('') + '</aside>';
   return '<div class="app">' + side + '<div class="main"><header class="topbar"><div class="row" style="gap:10px">' + logoTile(c.company, c.logo, 'width:36px;height:36px;font-size:13px;border-radius:8px') + '<b>' + esc(c.company) + '</b>' + (S.clients.length > 1 ? '' : '<span class="small muted">' + esc(pname(c)) + '</span>') + '</div>' + topRight() + '</header>' + projBar(c) + '<main class="page">' + body + '</main></div></div>';
 }
 /* ---------- drawers ---------- */
@@ -2431,7 +2441,7 @@ function komTodos(c, all) {
   out.forEach(x => { const b = x.svc ? L.svcBrand(c, x.svc) : ''; x.b2 = b; if (b && !mineB(c, b)) x.sub += ' · for ' + cWho(c, b); });
   return S.role !== 'client' ? out : all === undefined ? out.filter(x => mineB(c, x.b2)) : out.filter(x => inSel(all, x.b2));
 }
-const komTodoRows = (c, list) => list.map(x => '<div class="carow"><span class="oico gold">' + I(x.ic) + '</span><span class="cat"><b>' + esc(x.title) + '</b><span class="small muted">' + esc(x.sub) + '</span></span>' + btn(x.b, 'kv-open', { t: x.t, svc: x.svc || '' }) + '</div>').join('');
+const komTodoRows = (c, list) => list.map(x => '<div class="carow"><span class="oico gold">' + I(x.ic) + '</span><span class="cat"><b>' + esc(x.title) + '</b><span class="small muted">' + esc(x.sub) + '</span></span>' + btn(x.b, 'kv-open', { t: x.t, svc: x.svc || '', cid: c.id }) + '</div>').join('');
 function komTab(c) {
   const cl = S.role === 'client', k = komCfg(c), list = k.list, picked = list.filter(z => z.state === 'picked'), lim = k.limit, all = kBrands(c);
   // a client person whose brand's emails come to her opens on that brand; All brands is one tap away
@@ -3157,6 +3167,7 @@ const TOURS = {
   ],
   ctasks: [
     ['.seg[aria-label="Brand"]', 'Your brand', 'You see your brand\'s tasks first. Tap the other brand, or All, to see someone else\'s tasks; they show For and her name. The same choice applies on Overview, Calendar and Tasks.'],
+    ['.projbar', 'All projects or one', 'Tasks starts with every project together. Tap a project to see just that one and choose a deliverable.'],
     ['.cabox', 'For your KOM campaign', 'Visit times to confirm and reels to review, with a button to go straight to each.'],
     ['.wsselect', 'Choose a deliverable', 'See the tasks for one service, month by month, or all of them.'],
     ['.chips', 'Filter', 'My tasks are waiting for you. Ready for approval is finished work for you to check. Tap a filter to see only those.'],
@@ -3790,7 +3801,7 @@ const ACT = {
     const billTo = [...document.querySelectorAll('input[data-bill]')].filter(i => i.checked).map(i => i.dataset.bill);
     await api('brands-save', { brands, people, svcBrand, billTo }, { msg: 'Brands saved.' }); },
   'c-brand'(d) { const c = client(); S.cBrand = Object.assign({}, S.cBrand, { [c.aid]: d.v }); cAll().filter(p => p.aid === c.aid).forEach(p => { const hit = d.v === 'all' ? null : kBrands(p).find(b => L.svcBrand(p, b.id) === d.v); S.kb = hit ? hit.id : ''; S.kbInit = Object.assign({}, S.kbInit, { [p.id]: 1 }); }); },
-  'kv-open'(d) { S.ptab = d.t || 'koms'; if (d.svc) { S.kb = d.svc; S.kbInit = Object.assign({}, S.kbInit, { [S.cid]: 1 }); } window.scrollTo(0, 0); },
+  'kv-open'(d) { if (d.cid) { S.cid = d.cid; S.pall = false; } S.ptab = d.t || 'koms'; if (d.svc) { S.kb = d.svc; S.kbInit = Object.assign({}, S.kbInit, { [S.cid]: 1 }); } window.scrollTo(0, 0); },
   async 'contact-add'() { const r = await api('contact-add', { name: val('ct-name'), email: val('ct-email') }, { msg: 'Added. Send them the invite so they know to sign in.' }); },
   async 'contact-del'(d) { if (!confirm('Remove ' + d.email + '? They will no longer be able to sign in.')) return 'skip'; await api('contact-set', { email: d.email, remove: true }, { msg: 'Removed.' }); },
 
