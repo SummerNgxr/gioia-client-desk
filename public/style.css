@@ -1403,3 +1403,6 @@ select[data-kfsel="camp"]{max-width:300px}
 @media (max-width:700px){.jsec{padding:4px 10px 10px}.jsech{flex-wrap:wrap;gap:4px}.jsect{flex:1 1 100%}.jsech>.btn{margin:0 0 6px 28px}}
 .rnote.flash{animation:rflash 2.4s ease-out 1}
 @keyframes rflash{0%,35%{box-shadow:0 0 0 3px #e8c46a;background:#fdf3d6}100%{box-shadow:0 0 0 0 transparent}}
+
+.bcard{grid-column:1/-1}
+.bcard .brow{padding:8px 0;border-bottom:1px solid var(--line)}
