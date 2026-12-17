@@ -4064,6 +4064,8 @@ async function uploadFiles(key, files) {
   if (last) { adopt(last.state); render(); toast(files.length === 1 ? 'Uploaded to Google Drive.' : 'Files uploaded to Google Drive.'); }
 }
 document.addEventListener('change', async e => {
+  // the visit form: a different project shows its own KOMs, brands and fees
+  if (e.target && e.target.id === 'ev-cid' && S.modal && S.modal.kind === 'ev') { evSync(); S.modal.kid = undefined; S.modal.svc = undefined; S.modal.kfee = undefined; render(); return; }
   if (e.target.dataset && e.target.dataset.remtoggle) { await api('rem-toggle', { on: e.target.checked }, { cid: '' }); render(); return; }
   if (e.target.dataset && e.target.dataset.logofile) { const f = e.target.files[0], cid = S.modal && S.modal.cid; if (f && cid) { try { const data = await shrinkLogo(f); const r = await api('logo-set', { data }, { cid }); if (r) S.modal = null; } catch (er) { toast('That logo could not be used. Try a PNG or JPG.'); } } render(); return; }
   if (e.target.dataset && e.target.dataset.picfor) { const f = e.target.files[0], who = S.modal && S.modal.for; if (f && who) { try { const data = await shrinkPhoto(f); const r = await api('pic-set', { email: who.email, member: who.member, name: who.name, mode: 'custom', data }, { cid: '' }); if (r) S.modal = null; } catch (er) { toast('That photo could not be used. Try a JPG or PNG.'); } } render(); return; }
