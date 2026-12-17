@@ -3493,7 +3493,15 @@ function pickClient(d) { if (d.cid) S.cid = d.cid; }
 // a client person's bell shows her own brands' updates and shared ones (Everyone on Tasks or Overview shows all)
 const otherBrand = e => { if (S.role !== 'client') return false; const c = cAll().find(z => z.id === e.cid); if (!c) return false; const sel = everyone(c); if (sel === true) return false; const t = e.tid && c.tasks.find(z => z.id === e.tid), b = t ? tB(c, t) : e.svc ? L.svcBrand(c, e.svc) : ''; return !inSel(sel, b); };
 const othersMention = e => !!e.priv && /^Mentioned /.test(e.text || '') && e.priv !== ((D && D.me && D.me.id) || S.me);
+// lines written to the client ("Please confirm one on your calendar") read from the team's side when a staff member sees them
+function forStaff(e) {
+  if ((D && D.me && D.me.role === 'client') || !e || !e.text) return e;
+  const t = String(e.text), x = t.replace(/\. Please confirm (it|one) on your calendar$/, (m, w) => '. Waiting for the client to confirm ' + w)
+    .replace(/ is ready for you to review\b/, ' is ready for the client to review');
+  return x === t ? e : Object.assign({}, e, { text: x });
+}
 function personal(e) {
+  e = forStaff(e);
   if (!e.priv || e.priv === ((D && D.me && D.me.id) || S.me)) return e;
   const n = (member(e.priv) || {}).name || 'the team member', t = String(e.text || '');
   const x = t.replace(/^Assigned you /, 'Assigned ' + n + ' ').replace(/^Paid you /, 'Paid ' + n + ' ').replace(/^You have earned (.*?) of your /, n + ' has earned $1 of their ')
