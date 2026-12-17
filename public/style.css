@@ -1406,3 +1406,5 @@ select[data-kfsel="camp"]{max-width:300px}
 
 .bcard{grid-column:1/-1}
 .bcard .brow{padding:8px 0;border-bottom:1px solid var(--line)}
+/* the visit form's actions sit on one line on wider screens */
+@media (min-width:560px){.stseg{flex-wrap:nowrap}.stseg button{white-space:nowrap;padding:7px 11px;font-size:14px}}
