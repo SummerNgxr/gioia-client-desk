@@ -3134,7 +3134,7 @@ const TOURS = {
   ],
   // the first time a client opens each page, a short tour of that page
   coverview: [
-    ['.seg[aria-label="Brand"]', 'Your brand', 'You start on the brand you look after. Tap the other brand to see its work, or All to see everything.'],
+    ['.seg[aria-label="Brand"]', 'Your brand', 'You start on the brand you look after. Tap the other brand to see its work, or All to see everything. The same choice applies on Overview, Calendar and Tasks.'],
     ['.pcards', 'Your projects', 'Each project with us, how far along it is, and how many things are waiting for you. Tap one to open it.'],
     ['.covgrid .cabox', 'Waiting for you', 'What needs you now: a visit time to confirm, a reel or a piece of work to approve, or something to send us. Tap the button beside it to go straight there.'],
     ['.obar', 'Progress', 'How much of the project is done.'],
@@ -3144,17 +3144,19 @@ const TOURS = {
   ckoms: [
     ['.ktiles', 'Your campaign at a glance', 'How many KOMs are chosen, visits done, reels posted, and reels waiting for your review.'],
     ['details', 'About the campaign', 'What the KOMs receive, what we ask of them, and the media brief for each brand.'],
-    ['main .chips', 'Brands', 'Show one brand or both. Each KOM can work on SkinLab, TrichoLab or both.'],
+    ['main .chips', 'Brands', 'You start on the brand you look after. Tap the other brand, or All brands, to see the rest. Each KOM can work on SkinLab, TrichoLab or both.'],
     ['.revcard', 'Reels waiting for your review', 'Watch the draft, then Approve it, Ask a question, or Ask for changes. Each reel includes 2 rounds of changes.'],
     ['.komcard .khead', 'Each KOM', 'Tap a KOM, then a brand, to see her appointments and content. Steps marked You are yours: confirming a visit time with the outlet or reviewing her reel. Appointments and Content open and close with a tap.']
   ],
   ccal: [
+    ['.seg[aria-label="Brand"]', 'Your brand', 'You start on the brand you look after. Tap the other brand to see its work, or All to see everything. The same choice applies on Overview, Calendar and Tasks.'],
     ['.caltop', 'Month or agenda', 'Move between months with the arrows, choose one project or all of them, and switch between the month view and a list (Agenda).'],
     ['.callayers', 'Show or hide', 'Tap a label to hide or show it: appointments, live streams, posting dates and deadlines.'],
     ['.calq', 'Visit times to confirm', 'When we propose times for a KOM visit, they show here. Tap Confirm on the time that works, or suggest another time.'],
     ['.calgrid', 'The month', 'Tap anything on the calendar to open it.']
   ],
   ctasks: [
+    ['.seg[aria-label="Brand"]', 'Your brand', 'You see your brand\'s tasks first. Tap the other brand, or All, to see someone else\'s tasks; they show For and her name. The same choice applies on Overview, Calendar and Tasks.'],
     ['.cabox', 'For your KOM campaign', 'Visit times to confirm and reels to review, with a button to go straight to each.'],
     ['.wsselect', 'Choose a deliverable', 'See the tasks for one service, month by month, or all of them.'],
     ['.chips', 'Filter', 'My tasks are waiting for you. Ready for approval is finished work for you to check. Tap a filter to see only those.'],
