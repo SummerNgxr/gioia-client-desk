@@ -931,7 +931,9 @@ function calEvents(cs, every) {
       if (L0.pub && t.post && t.post.date) out.push({ layer: 'pub', date: t.post.date, time: '', title: t.title, label: t.post.platform, c, t, pub: !!t.post.pub, owed: !t.post.pub && t.post.date <= TODAY });
       if (L0.due && t.due && t.status !== 'done' && !(cl && t.owner !== 'client' && !needsClient(t))) out.push({ layer: 'due', date: t.due, time: '', title: t.title, label: short(ql(c, t.svc)), c, t, late: t.due < TODAY }); });
   });
-  return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99') || a.layer.localeCompare(b.layer));
+  // a client person sees her brand on the calendar (All shows every brand)
+  const keep = cl ? out.filter(x => inSel(everyone(x.c), x.t ? tB(x.c, x.t) : x.ev ? L.svcBrand(x.c, x.ev.svc) : '')) : out;
+  return keep.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99') || a.layer.localeCompare(b.layer));
 }
 function calChip(e, multi, big) {
   const d = e.ev ? { a: 'ev-open', id: e.ev.id, cid: e.c.id } : { a: 'task', id: e.t.id, cid: e.c.id }, cl = S.role === 'client';
@@ -973,7 +975,8 @@ function calendarHtml(scope, c0) {
   const add = staffer && vis ? btn(I('plus', 'sm') + 'Add visit', 'ev-new', scope === 'project' ? { cid: c0.id } : {}, 'ghost') : '';
   const sub = '<button class="link small row" style="gap:6px" data-a="cal-sub">' + I('cal', 'sm') + 'Add to Google Calendar</button>';
   // the confirmation queue: proposed times waiting for the client, from any month
-  const waiting = !vis ? [] : cs.flatMap(c => (c.events || []).filter(e => e.status === 'proposed' && e.date >= TODAY).map(e => ({ c, e }))), counters = !vis ? [] : cs.flatMap(c => (c.events || []).filter(e => e.status === 'counter').map(e => ({ c, e })));
+  const bOk = (c, e) => S.role !== 'client' || inSel(everyone(c), L.svcBrand(c, e.svc)); // a client person sees her brand's visit times (All shows every brand)
+  const waiting = !vis ? [] : cs.flatMap(c => (c.events || []).filter(e => e.status === 'proposed' && e.date >= TODAY && bOk(c, e)).map(e => ({ c, e }))), counters = !vis ? [] : cs.flatMap(c => (c.events || []).filter(e => e.status === 'counter' && bOk(c, e)).map(e => ({ c, e })));
   const groups = [...new Map(waiting.map(w => [w.e.gid || w.e.id, waiting.filter(z => (z.e.gid || z.e.id) === (w.e.gid || w.e.id))])).values()];
   const queue = groups.length ? '<div class="card stack calq"><div class="row between"><h3 style="margin:0">' + (cl ? 'Please confirm a time' : 'Waiting for the client to confirm') + '</h3><span class="small muted">' + groups.length + ' visit' + (groups.length === 1 ? '' : 's') + '</span></div>' + groups.map(g => { const e = g[0].e;
     const same = g.every(z => (z.e.outlet || '') === (e.outlet || ''));
@@ -1965,7 +1968,7 @@ function portalShell() {
   else if (S.ptab === 'workspaces') body = '<h1>Deliverables</h1>' + wsCards(c);
   else if (S.ptab === 'tasks') body = portalTasks(c);
   else if (S.ptab === 'koms') body = '<h1>KOMs</h1>' + (komOn(c) ? komTab(c) : '<p class="muted">This project has no KOMs.</p>');
-  else if (S.ptab === 'calendar') body = '<h1>Calendar</h1>' + calendarHtml('client');
+  else if (S.ptab === 'calendar') body = '<div class="row between" style="align-items:flex-end"><h1>Calendar</h1>' + mineToggle(c) + '</div>' + calendarHtml('client');
   else if (S.ptab === 'files') body = '<h1>Files</h1>' + filesTab(c);
   else if (S.ptab === 'invoices') body = '<h1>Invoices</h1>' + invoicesTab(c, true);
   else if (S.ptab === 'help') body = helpPage();
