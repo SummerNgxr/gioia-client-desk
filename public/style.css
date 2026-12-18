@@ -1451,3 +1451,6 @@ select[data-kfsel="camp"]{max-width:300px}
 .rfold>summary::-webkit-details-marker{display:none}
 .rfold>summary svg{transform:rotate(90deg);transition:transform .15s}
 .rfold[open]>summary svg{transform:rotate(-90deg)}
+
+/* visits per KOM: past the package */
+.warnline{color:var(--warn,#9a5b00);font-weight:500}
