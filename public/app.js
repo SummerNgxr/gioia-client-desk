@@ -512,7 +512,7 @@ function leadsCard(c, ym) {
   const by = ['IG', 'FB'].map(k => [k, rows.filter(l => srcLabel(l.source) === k).length]).filter(z => z[1]);
   const cl = rows.map(l => leadSt(c, l)).filter(v => v.st === 'closed'), clAmt = cl.reduce((t, v) => t + (v.amt || 0), 0), fresh = rows.filter(l => leadSt(c, l).st === 'new').length;
   return '<div class="card stack" id="leadscard"><div class="row between" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">Leads from ads</h2><span class="small muted">' + rows.length + ' lead' + (rows.length === 1 ? '' : 's') + (by.length ? ' · ' + by.map(z => z[1] + ' ' + z[0]).join(' · ') : '') + (fresh ? ' · <b class="goldtxt">' + fresh + ' new</b>' : '') + (cl.length ? ' · <b class="ok">' + cl.length + ' closed, ' + m2(clAmt) + '</b>' : '') + '</span></div>' + body +
-    '<p class="small muted" style="margin:0">' + (L0.at ? 'Updated ' + esc(agoText(L0.at).replace(/^Just/, 'just')) + ' from the leads sheet. ' : 'Reading the leads sheet… ') + 'Tap a number to open WhatsApp, or an email to write to them.' + (adm && L0.err ? ' <span class="warnline">' + esc(L0.err) + '</span>' : '') + '</p></div>';
+    '<p class="small muted" style="margin:0">' + (L0.at ? 'Updated ' + esc(agoText(L0.at).replace(/^Just/, 'just')) + ' from the leads sheet. ' : 'Reading the leads sheet… ') + 'Tap a number to open WhatsApp, or an email to write to them.' + (adm && L0.err ? ' <span class="warnline">' + esc(L0.err) + '</span> ' + btn('Check now', 'leads-check', { cid: c.id }, 'quiet') : '') + '</p></div>';
 }
 function reportsPage(c, staffSide) {
   const ed = staffSide && isAdmin(), T = repTypesOf(c);
@@ -3106,7 +3106,7 @@ function smallModal(M) {
       field('lk-url', 'Google Sheet link', c.leadsSheet && c.leadsSheet.id ? 'https://docs.google.com/spreadsheets/d/' + c.leadsSheet.id : '') +
       '<p class="small muted" style="margin:0">The portal reads the first tab every 5 minutes. It looks for the columns Date, Campaign, Name, Email, Phone Number and source in the first row, and leaves out the sample (XXX) row and test entries. The client sees the list on their Reports page; the team does not.</p>' +
       (c.leads && c.leads.err ? '<p class="small warnline" style="margin:0">' + esc(c.leads.err) + '</p>' : '') +
-      '<div class="row">' + btn('Save', 'leads-save', { cid: c.id }) + (c.leadsSheet ? btn('Unlink', 'leads-unlink', { cid: c.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>';
+      '<div class="row">' + btn('Save', 'leads-save', { cid: c.id }) + (c.leadsSheet ? btn(I('refresh', 'sm') + 'Check now', 'leads-check', { cid: c.id }, 'ghost') + btn('Unlink', 'leads-unlink', { cid: c.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>';
   }
   if (M.kind === 'logo') {
     const c = cAll().find(z => z.id === M.cid) || client();
@@ -4067,6 +4067,7 @@ const ACT = {
   async 'lead-note-del'(d) { const M = S.modal; await api('lead-note', { id: M.id, del: d.at }, { cid: M.cid, msg: 'Note deleted.' }); },
   'leads-more'(d) { S.leadsAll = S.leadsAll || {}; S.leadsAll[d.ym] = !S.leadsAll[d.ym]; },
   async 'lead-close-save'(d) { const M = S.modal, a = (document.getElementById('lc-amt') || {}).value || ''; if (!(Number(a) > 0)) { toast('Say how much was closed.'); return 'skip'; } const r = await api('lead-status', { id: M.id, st: 'closed', amt: a, note: (document.getElementById('lc-note') || {}).value || '', name: M.name }, { cid: d.cid, msg: 'Marked closed: ' + m2(Number(a)) + '.' }); if (r) S.modal = null; },
+  async 'leads-check'(d) { const r = await api('leads-check', {}, { cid: d.cid, msg: 'Checking the sheet…' }); if (r) setTimeout(() => load().then(() => render()).catch(() => {}), 6000); },
   'leads-open'() { S.modal = { kind: 'leads', cid: S.cid || (client() || {}).id }; },
   async 'leads-save'(d) { const v = (document.getElementById('lk-url') || {}).value || ''; if (!v.trim()) { toast('Paste the Google Sheet link.'); return 'skip'; } const r = await api('leads-link', { url: v }, { cid: d.cid, msg: 'Leads sheet linked. The leads appear within a minute.' }); if (r) { S.modal = null; setTimeout(() => load && load(), 8000); } },
   async 'leads-unlink'(d) { const r = await api('leads-link', { url: '' }, { cid: d.cid, msg: 'Leads sheet unlinked.' }); if (r) S.modal = null; },
