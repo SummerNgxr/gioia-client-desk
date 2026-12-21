@@ -1457,7 +1457,7 @@ select[data-kfsel="camp"]{max-width:300px}
 
 /* leads from ads */
 .rcmp.leads td,.rcmp.leads th{white-space:normal;text-align:left;vertical-align:middle;padding:7px 8px}
-.rcmp.leads td:first-child{min-width:120px}
+.rcmp.leads td:nth-child(2){min-width:110px}
 .lbtn{white-space:nowrap}
 .lbtn{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:inherit;font-size:13px}
 .lbtn:hover{background:var(--soft,#f3efe6)}
