@@ -215,6 +215,9 @@ setInterval(() => nightlyBackup().catch(e => console.error('backup', e)), 30 * 6
 // daily reminders: checked every 15 minutes, sent once a day after 9am Singapore time
 const remindTick = () => Core.runReminders(false).then(r => { if (r) console.log('reminders sent: ' + r.mails + ' emails, ' + r.notes + ' notifications'); }).catch(e => console.error('reminders', e));
 setInterval(remindTick, 15 * 60 * 1000); setTimeout(remindTick, 60 * 1000);
+// leads from ads: read the linked Google Sheets every 5 minutes
+const leadsTick = () => Core.syncLeads().catch(e => console.error('leads', e.message || e));
+setInterval(leadsTick, 5 * 60 * 1000); setTimeout(leadsTick, 20 * 1000);
 // put tasks deleted since the latest backup into Recently deleted, so they can be recovered
 app.post('/api/recover-from-backup', async (req, res) => {
   try {

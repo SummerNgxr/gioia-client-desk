@@ -1454,3 +1454,11 @@ select[data-kfsel="camp"]{max-width:300px}
 
 /* visits per KOM: past the package */
 .warnline{color:var(--warn,#9a5b00);font-weight:500}
+
+/* leads from ads */
+.rcmp.leads td{white-space:nowrap}
+.lbtn{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:inherit;font-size:13px}
+.lbtn:hover{background:var(--soft,#f3efe6)}
+.lbtn.wa{border-color:#25d36655}
+.lsrc{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;background:var(--soft,#f3efe6)}
+.lsrc.ig{color:#b1306a}.lsrc.fb{color:#1b62c9}
