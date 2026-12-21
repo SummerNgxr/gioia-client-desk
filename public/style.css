@@ -1467,12 +1467,12 @@ select[data-kfsel="camp"]{max-width:300px}
 
 /* lead status */
 select.lst,span.lst{font:inherit;font-size:13px;padding:4px 8px;max-width:150px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);width:auto;min-height:0;height:auto}
-.lst.st-new{background:#fbf1dc;border-color:#e8cf9a}
-.lst.st-contacted,.lst.st-pending{background:#e9f0fb;border-color:#bcd0ef}
-.lst.st-booked{background:#e3f2f1;border-color:#9fd0cb;font-weight:600}
-.lst.st-kiv{background:#f1eefb;border-color:#d4cbef}
-.lst.st-rejected,.lst.st-mia{background:#f6eeee;border-color:#e3caca}
-.lst.st-closed{background:#e6f3ea;border-color:#a9d3b6;font-weight:600}
+/* pastel by stage: brown waiting, orange talking, blue meeting, green won, red lost */
+.lst.st-new,.lst.st-kiv{background:#f3ebe2;border-color:#d9c6b0;color:#5b4632}
+.lst.st-contacted,.lst.st-pending,.lst.st-replied1,.lst.st-followed,.lst.st-replied2{background:#fdeedd;border-color:#f2c99b;color:#7a4a14}
+.lst.st-booked,.lst.st-met{background:#e4eefa;border-color:#b3cbee;color:#22487a;font-weight:600}
+.lst.st-closed{background:#e3f3e7;border-color:#a8d6b4;color:#1f5a33;font-weight:600}
+.lst.st-rejected,.lst.st-mia{background:#fbe6e6;border-color:#eebcbc;color:#7d2b2b}
 
 .lnote{flex:none;width:42px;justify-content:center;display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 7px;cursor:pointer;color:var(--muted);font-size:12px;min-height:0}
 .lnote.has{color:inherit;border-color:#c9b98f;background:#fbf6ea}
