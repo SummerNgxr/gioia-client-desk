@@ -1469,6 +1469,7 @@ select[data-kfsel="camp"]{max-width:300px}
 select.lst,span.lst{font:inherit;font-size:13px;padding:4px 8px;max-width:150px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);width:auto;min-height:0;height:auto}
 .lst.st-new{background:#fbf1dc;border-color:#e8cf9a}
 .lst.st-contacted,.lst.st-pending{background:#e9f0fb;border-color:#bcd0ef}
+.lst.st-booked{background:#e3f2f1;border-color:#9fd0cb;font-weight:600}
 .lst.st-kiv{background:#f1eefb;border-color:#d4cbef}
 .lst.st-rejected,.lst.st-mia{background:#f6eeee;border-color:#e3caca}
 .lst.st-closed{background:#e6f3ea;border-color:#a9d3b6;font-weight:600}
