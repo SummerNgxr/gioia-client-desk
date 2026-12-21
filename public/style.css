@@ -1512,3 +1512,4 @@ button.lst svg{width:12px;height:12px;opacity:.6}
 @media (max-width:560px){.frow{grid-template-columns:110px 1fr 28px 38px}.fl{font-size:13px}}
 .ff.fna{background:#d6d6d0}
 .lamt .link{margin-left:4px}
+.lage{font:400 14px var(--sans,inherit);color:var(--muted);margin-left:6px;white-space:nowrap}
