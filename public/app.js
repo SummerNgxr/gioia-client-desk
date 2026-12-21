@@ -4141,7 +4141,7 @@ const ACT = {
   async 'lead-note-add'(d) { const M = S.modal, t = ((document.getElementById('ln-t') || {}).value || '').trim(); if (!t) { toast('Write the note first.'); return 'skip'; } await api('lead-note', { id: M.id, t }, { cid: d.cid, msg: 'Note added.' }); },
   async 'lead-note-del'(d) { const M = S.modal; await api('lead-note', { id: M.id, del: d.at }, { cid: M.cid, msg: 'Note deleted.' }); },
   async 'sum-test'(d) { const r = await api('summary-test', { kind: d.k }, { msg: 'Sent to your inbox: the ' + (d.k === 'monthly' ? 'monthly' : 'daily') + ' overview of all clients, marked [Test].' }); if (r && r.out && !r.out.n) toast('Nothing to send today: no client has new leads or anything due.'); },
-  async 'sum-prev'(d) { const r = await api('summary-preview', { kind: d.k }); if (!r || !r.out) return; if (!r.out.list.length) { toast(d.k === 'monthly' ? 'No client with an active contract to preview.' : 'Nothing would go out tonight: no client has new leads or anything due.'); return; } S.modal = { kind: 'sumprev', k: d.k, list: r.out.list, i: 0 }; render(); },
+  async 'sum-prev'(d) { const r = await api('summary-preview', { kind: d.k }, { quiet: true }); if (!r || !r.out) return; if (!r.out.list.length) { toast(d.k === 'monthly' ? 'No client with an active contract to preview.' : 'Nothing would go out tonight: no client has new leads or anything due.'); return; } S.modal = { kind: 'sumprev', k: d.k, list: r.out.list, i: 0 }; render(); },
   'sp-pick'(d) { if (S.modal && S.modal.kind === 'sumprev') { S.modal.i = Number(d.i) || 0; render(); } },
   'leads-more'(d) { S.leadsAll = S.leadsAll || {}; S.leadsAll[d.ym] = !S.leadsAll[d.ym]; },
   'lead-stmenu'(d) { S.menu = S.menu === 'lead:' + d.id ? null : 'lead:' + d.id; },
