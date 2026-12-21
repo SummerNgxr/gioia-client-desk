@@ -153,7 +153,7 @@ h3{font:600 15px/1.3 var(--body)}
 .field{display:flex;flex-direction:column;gap:5px}
 .field label,.lab{font:600 12.5px var(--body);color:var(--ink)}
 .field label .req{color:var(--crit)}
-input[type=text],input[type=email],input[type=number],input[type=month],input[type=date],textarea,select{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;width:100%}
+input[type=text],input[type=email],input[type=number],input[type=month],input[type=date],input[type=time],textarea,select{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;width:100%}
 textarea{min-height:76px;resize:vertical}
 .opt{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;cursor:pointer}
 .opt input{accent-color:var(--accent)}
