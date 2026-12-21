@@ -491,7 +491,8 @@ function leadsCard(c, ym) {
 function reportsPage(c, staffSide) {
   const all = [...new Set(Object.keys(c.reports || {}).concat(leadMonths(c)))].sort().reverse(), ed = staffSide && isAdmin();
   if (S.repM && !all.includes(S.repM) && !(ed && S.repNew === S.repM)) S.repM = '';
-  const ym = S.repM || all[0] || '';
+  // open on the latest month that has a report; a month with only leads (the current one, usually) is a tap away
+  const ym = S.repM || Object.keys(c.reports || {}).sort().reverse()[0] || all[0] || '';
   const head = '<div class="row between" style="align-items:flex-end;flex-wrap:wrap;gap:12px"><div>' + (staffSide ? '<h2 style="margin:0">Reports</h2>' : '<h1 style="margin:0">Reports</h1>') + '<p class="muted" style="margin:4px 0 0">' + (staffSide ? 'One report per month: each post on Instagram and Facebook, and the ads. The client sees a month once you share it.' : 'How your posts and ads did, month by month. Open an earlier month any time to compare.') + '</p></div>' +
     (ed ? '<div class="row" style="gap:8px;flex-wrap:nowrap">' + btn(I('link', 'sm') + (c.leadsSheet ? 'Leads sheet' : 'Link leads sheet'), 'leads-open', {}, 'ghost') + '<input type="month" id="rp-new" style="width:auto" value="' + esc(TODAY.slice(0, 7)) + '" aria-label="Month">' + btn(I('plus', 'sm') + 'New month', 'rp-new', {}, 'ghost') + '</div>' : '') + '</div>';
   if (!ym) return '<div class="stack" style="gap:14px">' + head + '<div class="card"><p class="muted" style="margin:0">' + (staffSide ? 'No reports yet. Choose a month above and click New month.' : 'Your first report will appear here.') + '</p></div></div>';
