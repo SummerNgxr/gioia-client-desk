@@ -531,8 +531,8 @@ function reportsPage(c, staffSide) {
   const store = repStore(c, kind), own = repMonths(c, kind), all = [...new Set(own.concat(kind === 'ads' ? leadMonths(c) : []))].sort().reverse();
   const key = kind + ':' + c.id; S.repMs = S.repMs || {}; let ym = S.repMs[key] || '';
   if (ym && !all.includes(ym) && !(ed && S.repNew === ym)) ym = '';
-  // open on the latest month that has a report; a month with only leads (the current one, usually) is a tap away
-  ym = ym || own.slice().reverse()[0] || all[0] || ''; S.repM = ym;
+  // Social media opens on its latest report; Ads opens on the newest month, so this month's leads are the first thing seen
+  ym = ym || (kind === 'ads' ? all[0] : own.slice().reverse()[0] || all[0]) || ''; S.repM = ym;
   if (!ym && !(ed && S.repNew)) return '<div class="stack" style="gap:14px">' + head + '<div class="card"><p class="muted" style="margin:0">' + (staffSide ? 'No ' + label.toLowerCase() + ' reports yet. Choose a month above and click New month.' : 'Your first report will appear here.') + '</p></div></div>';
   ym = ym || S.repNew;
   const months = all.concat(ed && S.repNew && !all.includes(S.repNew) ? [S.repNew] : []).sort().reverse();
