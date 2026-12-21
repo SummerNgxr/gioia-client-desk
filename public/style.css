@@ -1496,3 +1496,4 @@ button.lst svg{width:12px;height:12px;opacity:.6}
 .lamt.late{color:#9a5b00;font-weight:600}
 .lnlog{padding:2px 2px}
 .lnlog .lst{font-size:12px;padding:2px 8px}
+#ls-when input:disabled{background:#f3efe6;color:#6b6b63}
