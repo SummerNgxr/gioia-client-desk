@@ -1156,8 +1156,8 @@ function calendarHtml(scope, c0) {
   const nAcc = new Set(cs.map(c => c.aid)).size, multi = scope === 'project' ? false : nAcc > 1 ? 'acct' : cs.length > 1 ? 'proj' : false;
   const ym = calMonth(), agenda = calNarrow() || S.calMode === 'agenda', vis = cs.some(c => c.hasVisits);
   // only the layers that mean something for these projects are offered
-  const anyE = calEvents(cs, true), rel = { appt: vis, live: anyE.some(e => e.layer === 'live'), pub: anyE.some(e => e.layer === 'pub'), due: staffer || anyE.some(e => e.layer === 'due') };
-  // default: Publishing, plus Appointments wherever the projects in view have KOM visits; Deadlines only if nothing else applies
+  const anyE = calEvents(cs, true), rel = { appt: vis || anyE.some(e => e.lead), live: anyE.some(e => e.layer === 'live'), pub: anyE.some(e => e.layer === 'pub'), due: staffer || anyE.some(e => e.layer === 'due') };
+  // default: Publishing, plus Appointments wherever the projects in view have KOM visits or booked lead appointments; Deadlines only if nothing else applies
   if (!S.calSet) Object.assign(calLayers(), { pub: true, appt: !!rel.appt, live: !!rel.live, due: !!rel.due && !rel.pub && !rel.appt && !rel.live });
   const L0 = Object.assign({}, calLayers());
   Object.keys(rel).forEach(k => { if (!rel[k]) L0[k] = false; });
