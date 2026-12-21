@@ -3393,6 +3393,21 @@ const TOURS = {
     ['.calq', 'Visit times to confirm', 'When we propose times for a KOM visit, they show here. Tap Confirm on the time that works, or suggest another time.'],
     ['.calgrid', 'The month', 'Tap anything on the calendar to open it.']
   ],
+  creports: [
+    ['.seg[aria-label="Report type"]', 'Your reports', 'Each service has its own report. Switch between them here, for example Social media and Ads.'],
+    ['.chips', 'Months', 'Tap a month to open its report. The newest is first.'],
+    ['.rfold', 'Comparison Report', 'Tap to open: up to the last 6 months side by side, with charts. Arrows show what went up or down.'],
+    ['.rtiles', 'The month at a glance', 'This month\'s totals, each with the change from the month before.'],
+    ['.rpost', 'Each post', 'How every post did on Instagram and Facebook, with its cover. Engagement is Meta\'s own figure.']
+  ],
+  cads: [
+    ['.chips', 'Months', 'Tap a month to see its ad results and the leads that came in. A month marked with leads only has no figures yet, just the people.'],
+    ['.rfold', 'Comparison Report', 'Tap to open: spend, leads and cost per lead month by month, and what the leads turned into: booked appointments, closed deals and the return on ad spend.'],
+    ['.rtiles', 'Ad results', 'What was spent and what it brought in. Below, what the leads turned into, from the statuses you set.'],
+    ['#leadscard', 'Leads from ads', 'Everyone who signed up from the ads, newest first. Tap a number to WhatsApp them, or an email to write to them. Show all opens the rest.'],
+    ['select.lst', 'Status', 'Keep track of each lead: Contacted, Pending reply, Booked appt, Closed deal, Rejected, MIA or KIV. Closed deal asks how much was closed.'],
+    ['.lnote', 'Notes', 'Keep notes on a lead: who called, what they want. The number shows how many notes there are.']
+  ],
   ctasks: [
     ['.seg[aria-label="Brand"]', 'Your brand', 'You see your brand\'s tasks first. Tap the other brand, or All, to see someone else\'s tasks; they show For and her name. The same choice applies on Overview, Calendar and Tasks.'],
     ['.projbar', 'All projects or one', 'Tasks starts with every project together. Tap a project to see just that one and choose a deliverable.'],
@@ -3429,7 +3444,7 @@ function drawTour() {
   let box = document.getElementById('tour');
   if (!S.tour && !S.tourChecked && D.tours) { S.tourChecked = true; const k = tourKind(); if (k && !D.tours[k] && !S.modal && !S.drawer) S.tour = { kind: k, i: 0 }; }
   if (!S.tour && D.tours && D.tours[tourKind()] && !S.modal && !S.drawer) {
-    const pk = S.role === 'client' ? ({ task: 'ctask', invoices: 'cinv', overview: 'coverview', koms: 'ckoms', calendar: 'ccal', tasks: 'ctasks' })[S.ptab] || '' : isAdmin() ? '' : S.view === 'earnings' ? 'payouts' : S.view === 'task' ? 'task' : '';
+    const pk = S.role === 'client' ? ({ task: 'ctask', invoices: 'cinv', overview: 'coverview', koms: 'ckoms', calendar: 'ccal', tasks: 'ctasks', reports: S.repT === 'ads' ? 'cads' : 'creports' })[S.ptab] || '' : isAdmin() ? '' : S.view === 'earnings' ? 'payouts' : S.view === 'task' ? 'task' : '';
     if (pk && !D.tours[pk] && S.tourEndTab !== S.ptab) S.tour = { kind: pk, i: 0 };
   }
   if (!S.tour) { if (box) box.remove(); return; }
@@ -4043,7 +4058,7 @@ const ACT = {
     const billTo = [...document.querySelectorAll('input[data-bill]')].filter(i => i.checked).map(i => i.dataset.bill);
     await api('brands-save', { brands, people, svcBrand, billTo }, { msg: 'Brands saved.' }); },
   'rp-m'(d) { S.repMs = S.repMs || {}; S.repMs[S.repT + ':' + S.cid] = d.m; S.repM = d.m; S.repEdit = ''; S.repDraft = null; },
-  'rt-pick'(d) { S.repT = d.k; S.repEdit = ''; S.repDraft = null; S.repNew = ''; },
+  'rt-pick'(d) { S.tourEndTab = ''; S.repT = d.k; S.repEdit = ''; S.repDraft = null; S.repNew = ''; },
   'rt-open'() { S.modal = { kind: 'rtypes', cid: S.cid }; },
   async 'rt-save'(d) { const t = {}; REP_TYPES.forEach(([k]) => { t[k] = !!(document.getElementById('rt-' + k) || {}).checked; }); const r = await api('rep-types', { types: t }, { cid: d.cid, msg: 'Report types saved.' }); if (r) S.modal = null; },
   'leads-go'(d) { S.cid = d.cid; S.ptab = 'reports'; S.repT = 'ads'; S.repMs = Object.assign({}, S.repMs, { ['ads:' + d.cid]: d.m }); S.repM = d.m; S.pall = false; setTimeout(() => { const e = document.getElementById('leadscard'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); },
