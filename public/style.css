@@ -1479,3 +1479,5 @@ select.lst,span.lst{font:inherit;font-size:13px;padding:4px 8px;max-width:150px;
 .lnitem{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 
 .lsth{padding-left:48px}
+
+.rcmp.leads .lsn{color:var(--muted);width:1%;text-align:right;padding-right:4px}
