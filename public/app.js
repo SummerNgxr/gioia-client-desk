@@ -443,8 +443,8 @@ const REP_TYPES = [['social', 'Social media'], ['ads', 'Ads'], ['kom', 'KOMs'], 
 function repTypesOf(c) {
   if (c.repTypes) return c.repTypes;
   const names = [...(c.quote || {}).lines || [], ...(c.extra || [])].map(l => (l.name || '') + ' ' + (l.id || '')).join(' | ');
-  return { social: /social|content|post|instagram|facebook/i.test(names) || !!Object.keys(c.reports || {}).length,
-    ads: /\bads?\b|advertis|paid media|meta ads|google ads|campaign management/i.test(names) || !!Object.keys(c.adReports || {}).length || !!c.leadsSheet,
+  return { social: /social media post|content creation|social media (management|manage)/i.test(names) || !!Object.keys(c.reports || {}).length,
+    ads: /\bads\b|advertis|paid media/i.test(names) || !!Object.keys(c.adReports || {}).length || !!c.leadsSheet,
     kom: komOn(c), live: (c.tasks || []).some(t => t.live) || /live ?stream/i.test(names) };
 }
 // a month of a report type: the social media report or the ads report
@@ -548,7 +548,7 @@ function adsView(c, r) {
   const tiles = [['Spent', spend !== null ? m2(spend) : '—'], ['Reach', nf(A.reach)], ['Impressions', nf(A.impressions)], ['Clicks', nf(A.clicks)], [lab, nf(A.results)], ['Cost per ' + lab.toLowerCase().replace(/s$/, ''), cpr !== null ? m2(cpr) : '—']].filter(([, v]) => v !== '—' && v !== '');
   const tl = ([l, v]) => '<div class="rtile"><span class="small muted">' + esc(l) + '</span><b class="num">' + v + '</b></div>';
   const out = c.leadsSheet ? [['Booked appts', nf(Ls.booked)], ['Closed deals', nf(Ls.closed)], ['Amount closed', m2(Ls.amt)], ['Return on ad spend', spend ? (Math.round(Ls.amt / spend * 10) / 10) + '×' : '—']] : [];
-  return '<div class="stack" style="gap:16px">' + repCompare(c, r.ym, 'ads') + '<div class="card stack"><h2 style="margin:0">Ads</h2>' + (r.summary ? '<p style="margin:0;white-space:pre-wrap">' + esc(r.summary) + '</p>' : '') + '<div class="rtiles">' + tiles.map(tl).join('') + '</div>' + (r.adsNote ? '<p style="margin:0;white-space:pre-wrap">' + esc(r.adsNote) + '</p>' : '') +
+  return '<div class="stack" style="gap:16px">' + repCompare(c, r.ym, 'ads') + '<div class="card stack"><h2 style="margin:0">Ad results</h2>' + (r.summary ? '<p style="margin:0;white-space:pre-wrap">' + esc(r.summary) + '</p>' : '') + '<div class="rtiles">' + tiles.map(tl).join('') + '</div>' + (r.adsNote ? '<p style="margin:0;white-space:pre-wrap">' + esc(r.adsNote) + '</p>' : '') +
     (out.length ? '<span class="lab" style="margin-top:4px">What the leads turned into</span><div class="rtiles">' + out.map(tl).join('') + '</div>' : '') + '</div>' + leadsCard(c, r.ym) + '</div>';
 }
 function adsEditor(c, r) {
