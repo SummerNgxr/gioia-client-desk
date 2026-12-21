@@ -1480,4 +1480,7 @@ select.lst,span.lst{font:inherit;font-size:13px;padding:4px 8px;max-width:150px;
 
 .lsth{padding-left:48px}
 
-.rcmp.leads .lsn{color:var(--muted);width:1%;text-align:right;padding-right:4px}
+.rcmp.leads .lsn{color:var(--muted);width:34px;text-align:right;padding-right:4px}
+
+.lamt{margin:4px 0 0 48px;color:#2f6b46}
+.rcmp.leads .lbtn{padding:4px 9px;font-size:12.5px}
