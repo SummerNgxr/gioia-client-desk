@@ -1472,6 +1472,7 @@ select.lst,span.lst,button.lst{font:inherit;font-size:13px;padding:4px 10px;max-
 .lst.st-contacted,.lst.st-pending,.lst.st-replied1,.lst.st-followed,.lst.st-replied2{background:#fdeedd;border-color:#f2c99b;color:#7a4a14}
 .lst.st-booked,.lst.st-met{background:#e4eefa;border-color:#b3cbee;color:#22487a;font-weight:600}
 .lst.st-closed{background:#e3f3e7;border-color:#a8d6b4;color:#1f5a33;font-weight:600}
+.lst.st-na{background:#ececea;border-color:#cfcfca;color:#55554f}
 .lst.st-rejected,.lst.st-mia{background:#fbe6e6;border-color:#eebcbc;color:#7d2b2b}
 
 .lnote{flex:none;width:42px;justify-content:center;display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 7px;cursor:pointer;color:var(--muted);font-size:12px;min-height:0}
@@ -1509,3 +1510,5 @@ button.lst svg{width:12px;height:12px;opacity:.6}
 .ff.f7{background:#a8d6b4}
 .fv,.fp{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media (max-width:560px){.frow{grid-template-columns:110px 1fr 28px 38px}.fl{font-size:13px}}
+.ff.fna{background:#d6d6d0}
+.lamt .link{margin-left:4px}
