@@ -3453,6 +3453,7 @@ const TOURS = {
     ['.chips', 'Months', 'Tap a month to see its ad results and the leads that came in. A month marked with leads only has no figures yet, just the people.'],
     ['.rfold', 'Comparison Report', 'Tap to open: spend, leads and cost per lead month by month, and what the leads turned into: booked appointments, closed deals and the return on ad spend.'],
     ['.rtiles', 'Ad results', 'What was spent and what it brought in. Below, what the leads turned into, from the statuses you set.'],
+    ['#funnelcard', 'Lead funnel', 'How far this month\'s leads have got, from contacted through to closed deals, with the share of all leads at each step.'],
     ['#leadscard', 'Leads from ads', 'Everyone who signed up from the ads, newest first, numbered so you can see how many there are. Tap a number to WhatsApp them, or an email to write to them.'],
     ['button.lst', 'Status', 'Tap to update each lead, from Contacted and the replies through to Booked appt, Met Client and Closed deal (or Rejected, No Response, Keep in View). Some ask for a date, the appointment or notes, and can remind you to follow up.'],
     ['.lnote', 'Activity and notes', 'Everything about a lead: every status change with its date and time, and your notes. The number shows how many notes there are.']
