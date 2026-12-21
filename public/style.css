@@ -1473,3 +1473,7 @@ select.lst,span.lst{font:inherit;font-size:13px;padding:4px 8px;max-width:150px;
 .lst.st-kiv{background:#f1eefb;border-color:#d4cbef}
 .lst.st-rejected,.lst.st-mia{background:#f6eeee;border-color:#e3caca}
 .lst.st-closed{background:#e6f3ea;border-color:#a9d3b6;font-weight:600}
+
+.lnote{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 7px;cursor:pointer;color:var(--muted);font-size:12px;min-height:0}
+.lnote.has{color:inherit;border-color:#c9b98f;background:#fbf6ea}
+.lnitem{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
