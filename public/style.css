@@ -1500,12 +1500,12 @@ button.lst svg{width:12px;height:12px;opacity:.6}
 
 /* lead funnel */
 .funnel{display:grid;gap:8px}
-.frow{display:grid;grid-template-columns:150px 1fr 78px;align-items:center;gap:10px}
+.frow{display:grid;grid-template-columns:150px 1fr 36px 44px;align-items:center;gap:10px}
 .fl{font-size:14px}
 .fbar{height:22px;background:#f3efe6;border-radius:6px;overflow:hidden}
 .ff{display:block;height:100%;border-radius:6px;background:#c9b48f}
 .ff.f1,.ff.f2,.ff.f3,.ff.f4{background:#f2c99b}
 .ff.f5,.ff.f6{background:#b3cbee}
 .ff.f7{background:#a8d6b4}
-.fv{text-align:right;white-space:nowrap}
-@media (max-width:560px){.frow{grid-template-columns:110px 1fr 64px}.fl{font-size:13px}}
+.fv,.fp{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.frow{grid-template-columns:110px 1fr 28px 38px}.fl{font-size:13px}}
