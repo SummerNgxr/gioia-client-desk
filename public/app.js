@@ -517,7 +517,7 @@ function leadDob(v) {
     else if ((k = t.match(/(19|20)\d{2}/))) y = +k[0]; }
   if (!y || y < Number(TODAY.slice(0, 4)) - 100 || y > Number(TODAY.slice(0, 4))) return null; // a made-up year (like 1905) shows no age
   const now = TODAY.split('-').map(Number); let age = now[0] - y; if (m && d && (now[1] < m || (now[1] === m && now[2] < d))) age--;
-  return { y, m, d, age, exact: !!(m && d), label: m && d ? d + ' ' + MONTHS[m - 1].slice(0, 3) + ' ' + y : String(y) };
+  return { y, m, d, age, exact: !!(m && d), label: m && d ? String(d).padStart(2, '0') + ' ' + MONTHS[m - 1].slice(0, 3) + ' ' + y : String(y) };
 }
 function leadFunnel(c, ym) {
   if (!c.leadsSheet) return '';
@@ -3138,7 +3138,7 @@ function smallModal(M) {
     const row = z => z.k === 'in' ? '<div class="lnlog small muted">' + esc(when(z.at)) + ' · Came in from the ' + esc(srcLabel(lead.source)) + ' ad</div>' : z.k === 'st' ? '<div class="lnlog small"><span class="muted">' + esc(when(z.at)) + ' · ' + esc(z.by) + '</span> <span class="lst st-' + (z.st === 'pending' ? 'contacted' : z.st) + '">' + esc(leadStName(z.st === 'pending' ? 'contacted' : z.st)) + '</span>' + (z.info ? ' <span class="muted">' + esc(z.info.replace(/(\d{4}-\d{2}-\d{2})/g, m => d8s(m)).replace(/\b(\d{2}:\d{2})\b/g, m => hm(m))) + '</span>' : '') + '</div>' :
       '<div class="lnitem"><div class="row between" style="gap:8px"><span class="small"><b>' + esc(z.by) + '</b> <span class="muted">· ' + esc(when(z.at)) + '</span></span>' + (isAdmin() || z.by === me ? '<button class="link small" data-a="lead-note-del" data-at="' + esc(z.at) + '">Delete</button>' : '') + '</div><div style="white-space:pre-wrap">' + esc(z.t) + '</div></div>';
     const B = leadDob(lead.dob);
-    return '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:520px"><h2 style="margin:0">' + esc(M.name) + (B ? ' <span class="lage">' + (B.exact ? '' : 'about ') + B.age + ' years old · born ' + esc(B.label) + '</span>' : '') + '</h2><p class="small muted" style="margin:0">Now: <span class="lst st-' + v.st + '">' + esc(leadStName(v.st)) + '</span>' + (v.st === 'closed' && v.amt ? ' · ' + m2(v.amt) : '') + '</p>' +
+    return '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:520px"><h2 style="margin:0">' + esc(M.name) + (B ? ' <span class="lage">' + esc(B.label) + ', age: ' + (B.exact ? '' : 'about ') + B.age + '</span>' : '') + '</h2><p class="small muted" style="margin:0">Now: <span class="lst st-' + v.st + '">' + esc(leadStName(v.st)) + '</span>' + (v.st === 'closed' && v.amt ? ' · ' + m2(v.amt) : '') + '</p>' +
       '<span class="lab">Activity and notes</span><div class="stack" style="gap:8px;max-height:340px;overflow:auto">' + (items.length ? items.map(row).join('') : '<p class="muted" style="margin:0">Nothing yet.</p>') + '</div>' +
       '<div class="field"><label for="ln-t">Add a note</label><textarea id="ln-t" rows="3" placeholder="E.g. Called, wants a 3-room HDB audit in January"></textarea></div>' +
       '<div class="row">' + btn('Add note', 'lead-note-add', { cid: c.id }) + btn('Done', 'close-modal', {}, 'quiet') + '</div></div></div>';
