@@ -215,6 +215,9 @@ setInterval(() => nightlyBackup().catch(e => console.error('backup', e)), 30 * 6
 // daily reminders: checked every 15 minutes, sent once a day after 9am Singapore time
 const remindTick = () => Core.runReminders(false).then(r => { if (r) console.log('reminders sent: ' + r.mails + ' emails, ' + r.notes + ' notifications'); }).catch(e => console.error('reminders', e));
 setInterval(remindTick, 15 * 60 * 1000); setTimeout(remindTick, 60 * 1000);
+// evening summaries: daily at 9pm, monthly on the last day at 9pm (Singapore)
+const summaryTick = () => Core.runSummaries(false, 'daily').then(r => { if (r) console.log('daily summary: ' + r.mails + ' emails'); return Core.runSummaries(false, 'monthly'); }).then(r => { if (r) console.log('monthly summary: ' + r.mails + ' emails'); }).catch(e => console.error('summaries', e));
+setInterval(summaryTick, 15 * 60 * 1000); setTimeout(summaryTick, 90 * 1000);
 // leads from ads: read the linked Google Sheets every 5 minutes
 const leadsTick = () => Core.syncLeads().catch(e => console.error('leads', e.message || e));
 setInterval(leadsTick, 5 * 60 * 1000); setTimeout(leadsTick, 20 * 1000);
