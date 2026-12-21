@@ -1456,7 +1456,9 @@ select[data-kfsel="camp"]{max-width:300px}
 .warnline{color:var(--warn,#9a5b00);font-weight:500}
 
 /* leads from ads */
-.rcmp.leads td,.rcmp.leads th{white-space:nowrap;text-align:left}
+.rcmp.leads td,.rcmp.leads th{white-space:normal;text-align:left;vertical-align:middle;padding:7px 8px}
+.rcmp.leads td:first-child{min-width:120px}
+.lbtn{white-space:nowrap}
 .lbtn{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:inherit;font-size:13px}
 .lbtn:hover{background:var(--soft,#f3efe6)}
 .lbtn.wa{border-color:#25d36655}
@@ -1464,7 +1466,7 @@ select[data-kfsel="camp"]{max-width:300px}
 .lsrc.ig{color:#b1306a}.lsrc.fb{color:#1b62c9}
 
 /* lead status */
-select.lst,span.lst{font:inherit;font-size:13px;padding:4px 8px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);width:auto;min-height:0;height:auto}
+select.lst,span.lst{font:inherit;font-size:13px;padding:4px 8px;max-width:150px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);width:auto;min-height:0;height:auto}
 .lst.st-new{background:#fbf1dc;border-color:#e8cf9a}
 .lst.st-contacted,.lst.st-pending{background:#e9f0fb;border-color:#bcd0ef}
 .lst.st-kiv{background:#f1eefb;border-color:#d4cbef}
