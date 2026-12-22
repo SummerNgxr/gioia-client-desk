@@ -3047,11 +3047,11 @@ function kcPeople(c) { const out = []; if (c.email) out.push({ email: c.email.to
 function kcTo(c, svc, to) { const ppl = kcPeople(c); if (ppl.length < 2) return '';
   return '<div class="field"><label>Client emails for this brand go to</label><div class="row" style="gap:6px 14px;flex-wrap:wrap">' + ppl.map(z => '<label class="opt" style="padding:4px 8px"><input type="checkbox" data-kcto="' + esc(svc) + '" value="' + esc(z.email) + '"' + (to.includes(z.email) ? ' checked' : '') + '><span>' + esc(z.name) + (z.mail ? '' : ' <span class="small muted">(emails off)</span>') + '</span></label>').join('') + '</div><span class="small muted">Draft reels, comments, visit times and confirmations for ' + esc(brandOf(c, svc)) + '. Tick none to send them to everyone with Emails on. Everyone still sees both brands in the portal.</span></div>'; }
 function noteGo(e) {
-  const t0 = String(e.text || ''), cl = S.role === 'client', adm = isAdmin(), c = cAll().find(x => x.id === e.cid), has = re => re.test(t0);
+  const t0 = String(e.text || ''), cl = S.role === 'client', adm = isAdmin(), c = cAll().find(x => x.id === e.cid), has = re => re.test(t0), head = t0.split(/[:"]/)[0], hasH = re => re.test(head); // head: the notification's own words, not the quoted comment or title
   const to = (view, extra) => { S.view = view; S.menu = null; Object.assign(S, extra || {}); };
   const acc = (asub, cid) => to('billing', { asub, afc: cid || '' });
   const tab = (st, ct) => { if (cl) S.ptab = ct; else to('client', { ctab: st }); };
-  const fee = has(/\bfees?\b|earned|paid you|^paid |payment details/i);
+  const fee = hasH(/\bfees?\b|earned|paid you|^paid |payment details/i);
   if (!c) { // not about one project
     if (cl) { S.ptab = 'overview'; return; }
     if (String(e.cid || '').startsWith('a:') || has(/^deleted the client/i)) return to('clients');
@@ -3075,8 +3075,8 @@ function noteGo(e) {
   if (!cl && fee && !(t && has(/^(assigned you a fee|you have earned)/i))) return adm ? acc('fees', c.id) : to('earnings');
   if (has(/^(preparation started|added \d+ preparation task|saved the preparation tasks)/i)) return prep();
   // reports and leads: open Reports on the right type
-  { const ads = has(/\bads report\b|\bleads?\b|leads sheet/i), rep = ads || has(/social media report|\breport\b/i);
-    if (rep && !has(/session report|kom/i)) { S.repT = ads ? 'ads' : 'social'; if (cl) { S.cid = c.id; S.ptab = 'reports'; return; } return to('client', { cid: c.id, ctab: 'reports' }); } }
+  { const ads = hasH(/\bads report\b|\bleads?\b|leads sheet/i), rep = ads || hasH(/social media report|\breport\b/i);
+    if (rep && !hasH(/session report|kom|comment|mentioned/i)) { S.repT = ads ? 'ads' : 'social'; if (cl) { S.cid = c.id; S.ptab = 'reports'; return; } return to('client', { cid: c.id, ctab: 'reports' }); } }
   if (t && (!cl || canSee(c, t))) {
     ACT.task({ id: t.id, cid: c.id });
     if (has(/comment|mentioned/i)) { S.focus = e.mid && t.comments.some(z => z.id === e.mid) ? 'cm-' + e.mid : 'cmts'; if (e.mid) S.cmOpen = [...(S.cmOpen || []), e.mid]; }
