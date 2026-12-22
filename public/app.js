@@ -2073,13 +2073,13 @@ function tabbar() {
     '<button data-a="tb-more" aria-current="' + (inMore || !!S.moreOpen) + '" aria-expanded="' + !!S.moreOpen + '">' + I('grip') + '<span>More</span></button></nav>';
 }
 function bellMenu() {
-  const v = viewer(), all = S.feed.filter(e => canRead(e, v) && !othersMention(e) && !otherBrand(e)), un = all.filter(e => unreadFor(e, v)).length, only = S.bellUnread && un;
+  const v = viewer(), all = S.feed.filter(e => canRead(e, v) && !othersMention(e) && !dupMention(e) && !otherBrand(e)), un = all.filter(e => unreadFor(e, v)).length, only = S.bellUnread && un;
   // every unread one is listed, however old, plus the latest read ones
   const list = S.bellList = only ? all.filter(e => unreadFor(e, v)) : all.filter((e, i) => i < 40 || unreadFor(e, v));
   return '<div class="menu bellmenu"><div class="row between" style="padding:4px 8px 8px"><h3>Notifications' + (un ? ' <span class="small muted" style="font-weight:400">· ' + un + ' unread</span>' : '') + '</h3>' + (un ? '<span class="row" style="gap:12px"><button class="link small" data-a="bell-only">' + (only ? 'Show all' : 'Unread only') + '</button><button class="link small" data-a="seen-all">Mark all as read</button></span>' : '') + '</div>' + (!list.length ? '<p class="muted small" style="padding:8px">You are all caught up.</p>' : '') + list.map((e, i) => '<button class="mi nitem' + (unreadFor(e, v) ? ' unread' : '') + '" data-a="note-open" data-i="' + i + '" data-cid="' + e.cid + '">' + feedAv(e) + '<span><span>' + esc(feedWho(e)) + ' · ' + esc(personal(e).text) + '</span><br><span class="small muted">' + esc((cAll().find(c => c.id === e.cid) || {}).company || '') + ' · ' + fmtAt(e.at) + '</span></span></button>').join('') + '<p class="small muted" style="padding:6px 8px 0;margin:0">Each of these is also emailed.</p></div>';
 }
 function topRight() {
-  const n = S.feed.filter(e => unreadFor(e, viewer()) && !othersMention(e) && !otherBrand(e)).length, who = S.role === 'client' ? (D.me && D.me.name) || client().contact : member(S.me).name;
+  const n = S.feed.filter(e => unreadFor(e, viewer()) && !othersMention(e) && !dupMention(e) && !otherBrand(e)).length, who = S.role === 'client' ? (D.me && D.me.name) || client().contact : member(S.me).name;
   return '<div class="row" style="gap:6px;margin-left:auto;position:relative"><div style="position:relative"><button class="iconbtn" data-a="menu" data-m="bell" aria-label="Notifications">' + I('bell') + (n ? '<span class="badge">' + n + '</span>' : '') + '</button>' + (S.menu === 'bell' ? bellMenu() : '') + '</div><div style="position:relative"><button class="me" data-a="menu" data-m="me" aria-label="Account and view switcher"><span class="av lg' + (D.me.pic ? ' pic' : '') + '">' + (D.me.pic ? picImg(D.me.pic, who) : initials(who)) + '</span>' + I('down', 'sm') + '</button>' + (S.menu === 'me' ? meMenu() : '') + '</div></div>';
 }
 function staffShell() {
@@ -3795,6 +3795,8 @@ function pickClient(d) { if (d.cid) S.cid = d.cid; }
 // a client person's bell shows her own brands' updates and shared ones (Everyone on Tasks or Overview shows all)
 const otherBrand = e => { if (S.role !== 'client') return false; const c = cAll().find(z => z.id === e.cid); if (!c) return false; const sel = everyone(c); if (sel === true) return false; const t = e.tid && c.tasks.find(z => z.id === e.tid), b = t ? tB(c, t) : e.svc ? L.svcBrand(c, e.svc) : ''; return !inSel(sel, b); };
 const othersMention = e => !!e.priv && /^Mentioned /.test(e.text || '') && e.priv !== ((D && D.me && D.me.id) || S.me);
+// one comment, one notification: if it mentioned me, show only the "Mentioned you" line, not the plain comment line too
+const dupMention = e => { if (!e.mid || e.priv || !/^(Commented on|Left a team-only comment on) /.test(e.text || '')) return false; const me = (D && D.me && D.me.id) || S.me; return S.feed.some(z => z.mid === e.mid && z.priv === me && /^Mentioned /.test(z.text || '')); };
 // lines written to the client ("Please confirm one on your calendar") read from the team's side when a staff member sees them
 function forStaff(e) {
   if ((D && D.me && D.me.role === 'client') || !e || !e.text) return e;
