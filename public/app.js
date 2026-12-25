@@ -440,7 +440,7 @@ function repTotals(r) { const t = { views: 0, likes: 0, comments: 0, shares: 0, 
 // a month's average engagement on each platform (the average of its posts)
 const repEngAvg = (r, net) => { const v = (r.posts || []).map(q => net === 'ig' ? (hasVals(q.ig) ? igEng(q.ig) : null) : (hasVals(q.fb) ? fbEng(q.fb) : null)).filter(x => x !== null && x !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 // the reports a project has: ticked by an admin, or worked out from its services
-const REP_TYPES = [['social', 'Social media'], ['ads', 'Ads'], ['kom', 'KOMs'], ['live', 'Live stream']];
+const REP_TYPES = [['ads', 'Advertising'], ['social', 'Social Media'], ['live', 'Live Stream'], ['kom', 'KOMs']]; // this order is the order of the switch; the first one shown opens by default
 function repTypesOf(c) {
   if (c.repTypes) return c.repTypes;
   const names = [...(c.quote || {}).lines || [], ...(c.extra || [])].map(l => (l.name || '') + ' ' + (l.id || '')).join(' | ');
@@ -1759,7 +1759,7 @@ const HELP = {
       ['What do I fill in when I confirm a KOM visit?', 'The treatment or service the KOM will receive at that visit, for example a Hydrafacial or a scalp treatment. Different KOMs can have different treatments, so we ask each time.'],
       ['Why do I only see one brand?', 'If your team splits the brands (for example SkinLab and TrichoLab), you start on the brand you look after, and you get its emails. Use the brand buttons at the top of Tasks or Overview to see the other brand, or All to see everything. Another person\'s task shows For (her name); you can still act on it if she is away, and it is recorded as done for her.'],
       ['Where do I see the people who signed up from our ads?', 'On your Reports page, under Leads from ads, month by month. Tap a phone number to open WhatsApp with them, or an email address to write to them. Use Status to keep track: Contacted and Followed up ask when, and remind you to follow up if there is no reply; Booked appt puts the appointment on your Calendar; Met Client keeps the meeting notes; Closed deal asks how much was closed. The note button shows each lead\'s activity and notes. We also remind you by email about any new lead not contacted within 48 hours. While any lead is still New, your Overview shows how many, with Open leads to go straight to them.'],
-      ['Where is my monthly report?', 'Under Reports. If you have more than one, switch between Social media and Ads at the top. Social media shows your views, likes, comments, shares and saves, and how each post did on Instagram and Facebook (with its cover). Ads shows what was spent, the leads it brought in, and what they turned into: booked appointments, closed deals and the return on ad spend. The Comparison Report (tap it to open) puts the last 6 months side by side, with bar charts, with arrows for what went up or down, and each total shows the change from the month before. Tap a month at the top to open its full report. We email you when a new month is ready.'],
+      ['Where is my monthly report?', 'Under Reports. If you have more than one, switch between them at the top: Advertising opens first, then Social Media (and Live Stream or KOMs when you have them). Social Media shows your views, likes, comments, shares and saves, and how each post did on Instagram and Facebook (with its cover). Advertising shows what was spent, the leads it brought in, and what they turned into: booked appointments, closed deals and the return on ad spend. The Comparison Report (tap it to open) puts the last 6 months side by side, with bar charts, with arrows for what went up or down, and each total shows the change from the month before. Tap a month at the top to open its full report. We email you when a new month is ready.'],
       ['What are deliverables?', 'Your work, grouped by service, with one set for every month. Choose a service to see its months and the tasks in each.'],
       ['How do I approve work?', 'Anything waiting for you shows on your Overview, with a count beside it. Open the task, look through the attached files, then click Approve, or Request changes with a comment saying what to change.'],
       ['What do the task statuses mean?', 'My task: we need something from you, such as a draft, login details or a review. Ready for approval: the work is done and waiting for you to approve it or ask for changes. Not started and In progress: Gioia is on it, nothing needed from you. Completed: all done.'],
@@ -3468,7 +3468,7 @@ const TOURS = {
     ['.calgrid', 'The month', 'Tap anything on the calendar to open it.']
   ],
   creports: [
-    ['.seg[aria-label="Report type"]', 'Your reports', 'Each service has its own report. Switch between them here, for example Social media and Ads.'],
+    ['.seg[aria-label="Report type"]', 'Your reports', 'Each service has its own report. Switch between them here. Advertising opens first, then Social Media.'],
     ['.chips', 'Months', 'Tap a month to open its report. The newest is first.'],
     ['.rfold', 'Comparison Report', 'Tap to open: up to the last 6 months side by side, with charts. Arrows show what went up or down.'],
     ['.rtiles', 'The month at a glance', 'This month\'s totals, each with the change from the month before.'],
