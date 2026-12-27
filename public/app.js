@@ -3084,6 +3084,7 @@ function noteGo(e) {
     else if (has(/step|steps|undid|moved .* to (completed|step)|is now (for the client|with the team)/i) && L.staged(t)) S.focus = 'steps';
     return;
   }
+  if (e.note || hasH(/^added an internal note/i)) { tab('overview', 'overview'); setTimeout(() => { const n = document.getElementById('nn-text'); if (n) n.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 250); return; }
   if (has(/^(uploaded|shared a link|deleted ")/i)) return tab('files', 'files');
   if (has(/expense/i)) { if (adm) { S.acat = 'exp'; return acc('costcat', c.id); } return tab('overview', 'overview'); }
   if (has(/deposit/i)) return adm ? acc('deposits', c.id) : tab('overview', 'invoices');
