@@ -1136,7 +1136,7 @@ function attBox(M) {
     '<label class="fatadd' + (M.up ? ' busy' : '') + '">' + I('plus', 'sm') + (M.up ? 'Uploading…' : 'Add attachment') + '<input type="file" data-fup="1" multiple accept="image/*,application/pdf,.heic" ' + (M.up ? 'disabled' : '') + '></label><span class="small muted">PDF, photo or screenshot, up to 25 MB each</span></div>';
 }
 function fundTxModal(M) {
-  const t = M.id ? ((S.funds || {}).tx || []).find(z => z.id === M.id) : null, xf = M.kind === 'xfer', today = fToday();
+  const t = M.id ? ((S.funds || {}).tx || []).find(z => z.id === M.id) : null, xf = M.fk === 'xfer', today = fToday();
   if (M.files === undefined) M.files = t ? (t.files || []).slice() : [];
   const accts = FUNDS.map(([v, l]) => [v, l]);
   const body = xf
