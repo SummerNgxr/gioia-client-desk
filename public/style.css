@@ -1517,3 +1517,53 @@ button.lst svg{width:12px;height:12px;opacity:.6}
 /* lead appointments on the calendar: their own colour */
 .cally.lead{color:#3b6fb6}
 .calchip.ly-lead{background:#e4eefa;border-color:#7ea4dc}
+/* ---------- Funds ---------- */
+.fcards{gap:16px}
+.fcard{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px 14px;display:flex;flex-direction:column;gap:10px;transition:border-color .15s,box-shadow .15s}
+.fcard.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.fcard-main{display:flex;flex-direction:column;gap:6px;background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;position:relative;z-index:1}
+.fcard-name{font:600 13px/1.2 var(--sans,inherit);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.fcard-bal{font:600 34px/1.1 var(--display);color:var(--ink)}
+.fcard-bal.neg{color:#a23b2a}
+.fcard-open{position:relative;z-index:1}
+.fcard .fleaf{position:absolute;right:14px;bottom:10px;width:54px;height:54px;color:var(--accent);opacity:.14;stroke-width:1.4}
+.fpill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font:500 14px inherit;cursor:pointer;color:var(--ink)}
+.fpill.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ffilt{align-items:flex-end}
+.fsearch{display:flex;align-items:center;gap:8px;flex:1 1 260px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 12px}
+.fsearch input{border:0;background:none;flex:1;padding:10px 0;font:inherit;outline:none;min-width:0}
+.fdate{display:flex;flex-direction:column;gap:3px}
+.fdate input{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;font:inherit}
+.fundtbl{padding:0}
+.ftr{display:grid;grid-template-columns:96px minmax(120px,1.1fr) minmax(160px,2fr) 100px 100px minmax(110px,1fr);gap:14px;align-items:center;padding:13px 20px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;width:100%;font:inherit;color:inherit}
+button.ftr{cursor:pointer}button.ftr:hover{background:var(--card-2)}
+.ftr.fth{font-weight:600;font-size:13px;color:var(--muted);background:var(--card-2);border-radius:16px 16px 0 0}
+.ftr.ftot{background:var(--card-2);font-weight:600;border-bottom:0;border-radius:0 0 16px 16px}
+.ftr.not{opacity:.62}
+.ftr .num{font-variant-numeric:tabular-nums}
+.fdesc{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fatt{display:flex;align-items:center;gap:6px;min-width:0;font-size:13.5px;color:var(--accent)}
+.fatt-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline}
+.fin{color:#2f6b45}.fout{color:#8a3b2a}
+.ftag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px}
+.ftag.xfer{background:var(--accent-soft);color:var(--accent)}.ftag.in{background:#e4f1e7;color:#2f6b45}.ftag.out{background:#f6e7e2;color:#8a3b2a}
+.ftag .ico{width:12px;height:12px}
+.fsheet h2{margin:0}
+.fath{font:600 17px var(--display);margin:4px 0 0}
+.fatbox{border-top:1px solid var(--line);padding-top:12px}
+.fatrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 12px;background:var(--card-2)}
+.fatname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fatadd{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:12px;padding:10px;font-weight:600;cursor:pointer}
+.fatadd input{display:none}.fatadd.busy{opacity:.6;cursor:wait}
+.fview-amt{font:600 30px var(--display)}
+@media (max-width:820px){
+  .ftr{grid-template-columns:1fr auto;gap:4px 12px;padding:12px 16px}
+  .ftr.fth{display:none}
+  .ftr > :nth-child(1){order:1;font-size:13px;color:var(--muted)}
+  .ftr > .facc{order:2;text-align:right;font-size:13px;color:var(--muted)}
+  .ftr > .fdesc{order:3;grid-column:1/-1}
+  .ftr > .fin{order:4;text-align:left}.ftr > .fout{order:5}
+  .ftr > .fatt{order:6;grid-column:1/-1}
+  .ftr.ftot > span:empty{display:none}
+  .fcard-bal{font-size:28px}
+}

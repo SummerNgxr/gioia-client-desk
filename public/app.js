@@ -13,6 +13,9 @@ const lastDay = (c, m) => { const x = ym(c, m); const d = new Date(x.y, x.mo + 1
 
 /* ---------- icons ---------- */
 const P = {
+  swap: '<path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/>',
+  clip: '<path d="M21 11.5 12.6 20a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15.6 7.4"/>',
+  wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2Z"/><path d="M16 14.5h.01"/>',
   leaf: '<path d="M20 4C10 4 4 9 4 16c0 1.5.3 2.8.8 4"/><path d="M20 4c0 9-5 15-12 15-1.2 0-2.3-.2-3.2-.5"/><path d="M4.8 20C8 15 12 11 17 8"/>',
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 13.6c2.7.2 5 2 5 5"/>',
   user: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.8 3.1-6.3 7-6.3s7 2.5 7 6.3"/>',
@@ -1055,6 +1058,7 @@ function acctPage(c) {
   return '<div class="stack acctpg" style="gap:34px"><div class="stack" style="gap:14px">' + head + '</div>' + sec1 + sec2 + sec3 + sec4 + '</div>';
 }
 function expModal(M) {
+  if (M.biz) return fundExpModal(M);
   const c = cAll().find(x => x.id === M.cid), e = M.biz ? (S.bizexp || []).find(x => x.id === M.id) || null : M.id && c ? (c.expenses || []).find(x => x.id === M.id) : null, v = (k, d) => esc(e ? e[k] : d || '');
   const cats = ['Marketing & creative', 'Printing', 'Advertising spend', 'Software & tools', 'Transport', 'Other'];
   return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:520px"><div class="row between"><h2>' + (e ? 'Edit expense' : M.biz ? 'Add a business expense' : 'Add an expense') + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
@@ -1062,6 +1066,153 @@ function expModal(M) {
     '<div class="meta"><div class="field"><label for="ex-cat">Category</label><select id="ex-cat">' + cats.map(x => '<option' + ((e ? e.category : cats[0]) === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>' + field('ex-by', 'Paid by', e ? e.paidBy : 'Gioia') + '</div>' +
     (M.biz ? '' : '<div class="field"><span class="lab">Receipt</span>' + (e && e.file && !M.drop ? '<div class="row between"><span class="small">' + I('doc', 'sm') + esc(e.fileName || 'Receipt') + '</span><button class="link small" data-a="exp-dropfile">Remove</button></div>' : '<input type="file" id="ex-file" accept="image/*,application/pdf">') + '</div>') + field('ex-note', 'Note (optional)', e ? e.note : '') +
     '<div class="row">' + btn('Save expense', 'exp-save') + (e ? btn('Delete', M.biz ? 'bexp-del' : 'exp-del', { id: e.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
+}
+/* ---------- Funds: the three bank accounts (GIOIA, The Ladies Cue, The Babies Cue)
+   expenses are the general business expenses (S.bizexp, each with an account); income and transfers are S.funds.tx;
+   each account can have an opening balance from a date: records before that date are already in it, so they are listed but not counted */
+const FUNDS = [['gioia', 'GIOIA'], ['tlc', 'The Ladies Cue'], ['tbc', 'The Babies Cue']];
+const fName = k => (FUNDS.find(z => z[0] === k) || [, 'GIOIA'])[1];
+const FUND_IN_CATS = ['Membership fees', 'Event tickets', 'Sponsorship', 'Donation', 'Funding', 'Refund', 'Other'];
+const fOpen = k => ((S.funds || {}).open || {})[k] || null;
+const fCounts = (k, date) => { const o = fOpen(k); return !o || String(date) >= o.date; };
+function fundRecs() {
+  const out = [];
+  (S.bizexp || []).forEach(e => out.push({ kind: 'exp', id: e.id, acct: e.fund || 'gioia', date: e.date, amount: e.amount, desc: e.name, category: e.category || '', note: e.note || '', files: e.files || [], src: e }));
+  ((S.funds || {}).tx || []).forEach(t => out.push({ kind: t.kind, id: t.id, acct: t.acct, to: t.to, date: t.date, amount: t.amount, desc: t.desc || '', category: t.category || '', note: t.note || '', files: t.files || [], src: t }));
+  return out.sort((a, b) => b.date.localeCompare(a.date) || String(b.src.at || '').localeCompare(String(a.src.at || '')));
+}
+// what a record does to account k: + money in, - money out, 0 not this account
+const fEffect = (r, k) => r.kind === 'exp' ? (r.acct === k ? -r.amount : 0) : r.kind === 'in' ? (r.acct === k ? r.amount : 0) : r.acct === k ? -r.amount : r.to === k ? r.amount : 0;
+const fCounted = (r, k) => fEffect(r, k) !== 0 && fCounts(k, r.date);
+function fBal(k, upTo) { const o = fOpen(k); return Math.round(((o ? o.amount : 0) + fundRecs().reduce((s, r) => s + (fCounted(r, k) && (!upTo || r.date <= upTo) ? fEffect(r, k) : 0), 0)) * 100) / 100; }
+const fToday = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+const fileIco = f => /^image\//.test(f.type || '') || /\.(png|jpe?g|heic|webp|gif)$/i.test(f.name || '') ? 'image' : 'doc';
+function fundFilter() {
+  const k = S.fAcct || '', q = (S.fq || '').trim().toLowerCase(), from = S.fFrom || '', to = S.fTo || '';
+  return fundRecs().filter(r => (!k || r.acct === k || r.to === k) && (!from || r.date >= from) && (!to || r.date <= to) &&
+    (!q || [r.desc, r.note, r.category, fName(r.acct), r.to ? fName(r.to) : '', String(r.amount), r.kind === 'xfer' ? 'transfer' : r.kind === 'in' ? 'income' : 'expense', ...r.files.map(f => f.name)].join(' ').toLowerCase().includes(q)));
+}
+function fundsPage() {
+  const k = S.fAcct || '', rows = fundFilter(), today = fToday();
+  const card = ([id, name]) => { const o = fOpen(id), b = fBal(id);
+    return '<div class="fcard' + (k === id ? ' on' : '') + '"><button class="fcard-main" data-a="f-acct" data-k="' + (k === id ? '' : id) + '" aria-pressed="' + (k === id) + '"><span class="fcard-name">' + esc(name) + '</span><span class="fcard-bal' + (b < 0 ? ' neg' : '') + '">' + sm(b) + '</span></button>' +
+      '<div class="fcard-open small muted">' + (o ? 'Opening ' + sm(o.amount) + ' on ' + dshort(o.date) + ' ' + String(o.date).slice(0, 4) + ' · ' : 'No opening balance yet · ') + '<button class="link small" data-a="f-open" data-k="' + id + '">' + (o ? 'Edit' : 'Set it') + '</button></div>' + I('leaf', 'fleaf') + '</div>'; };
+  const pills = '<div class="row wrap" style="gap:8px" role="group" aria-label="Account">' + [['', 'All accounts']].concat(FUNDS).map(([id, n]) => '<button class="fpill' + (k === id ? ' on' : '') + '" data-a="f-acct" data-k="' + id + '" aria-pressed="' + (k === id) + '">' + esc(n) + '</button>').join('') + '</div>';
+  const filters = '<div class="row wrap ffilt" style="gap:10px"><label class="fsearch">' + I('search', 'sm') + '<input data-fq="1" type="search" placeholder="Search description, category, amount, file…" value="' + esc(S.fq || '') + '" aria-label="Search transactions"></label>' +
+    '<label class="fdate"><span class="small muted">From</span><input type="date" data-fdate="from" value="' + esc(S.fFrom || '') + '"></label><label class="fdate"><span class="small muted">To</span><input type="date" data-fdate="to" value="' + esc(S.fTo || '') + '"></label>' +
+    (S.fq || S.fFrom || S.fTo ? '<button class="link small" data-a="f-clear">Clear</button>' : '') + '</div>';
+  const moneyIn = r => { if (r.kind === 'xfer') return k ? (r.to === k ? r.amount : 0) : 0; return r.kind === 'in' ? r.amount : 0; };
+  const moneyOut = r => { if (r.kind === 'xfer') return k ? (r.acct === k ? r.amount : 0) : 0; return r.kind === 'exp' ? r.amount : 0; };
+  const counted = r => k ? fCounted(r, k) : r.kind === 'xfer' ? fCounts(r.acct, r.date) : fCounts(r.acct, r.date);
+  const row = r => {
+    const inA = moneyIn(r), outA = moneyOut(r), not = !counted(r);
+    const acc = r.kind === 'xfer' ? esc(fName(r.acct)) + ' <span class="muted">→</span> ' + esc(fName(r.to)) : esc(fName(r.acct));
+    const what = r.kind === 'xfer' ? (k ? (r.acct === k ? 'Transfer to ' + fName(r.to) : 'Transfer from ' + fName(r.acct)) + (r.desc && r.desc !== 'Transfer' ? ' · ' + r.desc : '') : r.desc || 'Transfer') : r.desc;
+    const tag = r.kind === 'xfer' ? '<span class="ftag xfer">' + I('swap', 'sm') + 'Transfer' + (k ? '' : ' ' + sm(r.amount)) + '</span>' : r.kind === 'in' ? '<span class="ftag in">Income</span>' : '<span class="ftag out">Expense</span>';
+    return '<button class="ftr' + (not ? ' not' : '') + '" data-a="f-view" data-kind="' + r.kind + '" data-id="' + r.id + '"><span class="num">' + esc(dshort(r.date)) + '<span class="small muted fyr"> ' + String(r.date).slice(0, 4) + '</span></span><span class="facc">' + acc + '</span>' +
+      '<span class="fdesc"><span>' + esc(what) + '</span><span class="row" style="gap:6px;flex-wrap:wrap">' + tag + (r.category ? '<span class="small muted">' + esc(r.category) + '</span>' : '') + (not ? '<span class="small muted">Before the opening balance, not counted</span>' : '') + '</span></span>' +
+      '<span class="num right fin">' + (inA ? sm(inA) : '<span class="muted">—</span>') + '</span><span class="num right fout">' + (outA ? sm(outA) : '<span class="muted">—</span>') + '</span>' +
+      '<span class="fatt">' + (r.files.length ? I('clip', 'sm') + (r.files.length === 1 ? '<span class="fatt-n">' + esc(r.files[0].name) + '</span>' : r.files.length + ' files') : '<span class="muted">—</span>') + '</span></button>';
+  };
+  const tIn = rows.filter(counted).reduce((s, r) => s + moneyIn(r), 0), tOut = rows.filter(counted).reduce((s, r) => s + moneyOut(r), 0), nX = rows.filter(r => r.kind === 'xfer').length;
+  const table = '<div class="card ftable fundtbl"><div class="ftr fth"><span>Date</span><span>Account</span><span>Description</span><span class="right">In</span><span class="right">Out</span><span>Attachment</span></div>' +
+    (rows.map(row).join('') || '<p class="muted" style="margin:0;padding:18px 22px">' + (fundRecs().length ? 'Nothing matches this search or these dates.' : 'No transactions yet. Add income, an expense or a transfer to start.') + '</p>') +
+    (rows.length ? '<div class="ftr ftot"><span></span><span></span><span class="small muted">' + rows.length + ' transaction' + (rows.length === 1 ? '' : 's') + (!k && nX ? ' · transfers move money between the accounts, so they are not counted as money in or out' : '') + '</span><span class="num right">' + sm(tIn) + '</span><span class="num right">' + sm(tOut) + '</span><span></span></div>' : '') + '</div>';
+  return '<div class="stack fundspg" style="gap:26px"><div class="row between" style="align-items:flex-end;gap:14px"><div><h1>Funds</h1><p class="muted" style="margin:4px 0 0">GIOIA · The Ladies Cue · The Babies Cue</p></div><div class="row" style="gap:10px;align-items:center"><span class="small muted">As at ' + esc(dshort(today) + ' ' + today.slice(0, 4)) + '</span>' + btn(I('download', 'sm') + 'Export', 'f-export', {}, 'ghost') + '</div></div>' +
+    '<div class="grid g3 fcards">' + FUNDS.map(card).join('') + '</div>' +
+    '<div class="row wrap" style="gap:10px">' + btn(I('plus', 'sm') + 'Add income', 'f-new', { kind: 'in' }) + btn(I('plus', 'sm') + 'Add expense', 'f-new', { kind: 'exp' }, 'ghost') + btn(I('swap', 'sm') + 'Transfer funds', 'f-new', { kind: 'xfer' }, 'ghost') + '</div>' +
+    '<div class="stack" style="gap:14px"><div class="row between wrap" style="gap:12px"><h2 style="margin:0">Transactions' + (k ? ' · ' + esc(fName(k)) : '') + '</h2>' + pills + '</div>' + filters + table + '</div></div>';
+}
+// form values survive a redraw (e.g. after adding an attachment)
+function fSync() { const M = S.modal; if (!M) return; M.v = M.v || {}; document.querySelectorAll('.modal .sheet input[id], .modal .sheet select[id], .modal .sheet textarea[id]').forEach(el => { if (el.type !== 'file') M.v[el.id] = el.type === 'checkbox' ? el.checked : el.value; }); }
+const fv = (M, id, d) => M.v && M.v[id] !== undefined ? M.v[id] : d == null ? '' : d;
+const fSel = (id, label, opts, cur, req) => '<div class="field"><label for="' + id + '">' + label + (req ? ' <span class="req">*</span>' : '') + '</label><select id="' + id + '">' + opts.map(([v, l]) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></div>';
+const fIn = (id, label, cur, type, req, extra) => '<div class="field"><label for="' + id + '">' + label + (req ? ' <span class="req">*</span>' : '') + '</label>' + (type === 'area' ? '<textarea id="' + id + '" rows="2">' + esc(cur) + '</textarea>' : '<input id="' + id + '" type="' + (type || 'text') + '"' + (extra || '') + ' value="' + esc(cur) + '">') + '</div>';
+function attBox(M) {
+  const fs = M.files || [];
+  return '<div class="stack fatbox" style="gap:8px"><h3 class="fath">Receipts & attachments</h3>' + fs.map((f, i) => '<div class="fatrow">' + I(fileIco(f), 'sm') + '<span class="fatname">' + esc(f.name) + '</span>' +
+    '<a class="link small" href="/api/fund-file/' + encodeURIComponent(f.id) + '" target="_blank" rel="noopener">View</a><a class="link small" href="/api/fund-file/' + encodeURIComponent(f.id) + '?dl=1">Download</a>' +
+    '<button class="iconbtn" data-a="f-rmfile" data-i="' + i + '" aria-label="Remove ' + esc(f.name) + '">' + I('x', 'sm') + '</button></div>').join('') +
+    '<label class="fatadd' + (M.up ? ' busy' : '') + '">' + I('plus', 'sm') + (M.up ? 'Uploading…' : 'Add attachment') + '<input type="file" data-fup="1" multiple accept="image/*,application/pdf,.heic" ' + (M.up ? 'disabled' : '') + '></label><span class="small muted">PDF, photo or screenshot, up to 25 MB each</span></div>';
+}
+function fundTxModal(M) {
+  const t = M.id ? ((S.funds || {}).tx || []).find(z => z.id === M.id) : null, xf = M.kind === 'xfer', today = fToday();
+  if (M.files === undefined) M.files = t ? (t.files || []).slice() : [];
+  const accts = FUNDS.map(([v, l]) => [v, l]);
+  const body = xf
+    ? fIn('ft-date', 'Transfer date', fv(M, 'ft-date', t ? t.date : today), 'date', true) + '<div class="meta">' + fSel('ft-acct', 'From', accts, fv(M, 'ft-acct', t ? t.acct : 'gioia'), true) + fSel('ft-to', 'To', accts, fv(M, 'ft-to', t ? t.to : 'tbc'), true) + '</div>' +
+      fIn('ft-amt', 'Amount (S$)', fv(M, 'ft-amt', t ? t.amount : ''), 'number', true, ' min="0" step="0.01"') + fIn('ft-desc', 'Description', fv(M, 'ft-desc', t ? t.desc : ''), 'text', false, ' placeholder="e.g. Funding for the year-end party"') + fIn('ft-note', 'Notes (optional)', fv(M, 'ft-note', t ? t.note : ''), 'area')
+    : fSel('ft-acct', 'Account', accts, fv(M, 'ft-acct', t ? t.acct : S.fAcct || 'gioia'), true) + fIn('ft-desc', 'Description or source', fv(M, 'ft-desc', t ? t.desc : ''), 'text', true, ' placeholder="e.g. Members\' annual fees"') +
+      '<div class="meta">' + fIn('ft-amt', 'Amount (S$)', fv(M, 'ft-amt', t ? t.amount : ''), 'number', true, ' min="0" step="0.01"') + fSel('ft-cat', 'Category', FUND_IN_CATS.map(x => [x, x]), fv(M, 'ft-cat', t ? t.category : FUND_IN_CATS[0])) + '</div>' +
+      fIn('ft-date', 'Date', fv(M, 'ft-date', t ? t.date : today), 'date', true) + fIn('ft-note', 'Notes (optional)', fv(M, 'ft-note', t ? t.note : ''), 'area');
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet fsheet" style="max-width:520px"><div class="row between"><h2>' + (xf ? (t ? 'Edit transfer' : 'Transfer funds') : t ? 'Edit income' : 'Add income') + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
+    (xf ? '<p class="small muted" style="margin:0">One linked record: it takes the amount out of the first account and adds it to the second.</p>' : '') + body + attBox(M) +
+    '<div class="row">' + btn(t ? 'Save changes' : xf ? 'Record transfer' : 'Add income', 'f-save') + (t ? btn('Delete', 'f-del', { id: t.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
+}
+function fundExpModal(M) {
+  const e = M.id ? (S.bizexp || []).find(x => x.id === M.id) : null, today = fToday();
+  if (M.files === undefined) M.files = e ? (e.files || []).slice() : [];
+  const cats = ['Events', 'Food & drinks', 'Gifts', 'Venue', 'Marketing & creative', 'Printing', 'Advertising spend', 'Software & tools', 'Transport', 'Bank charges', 'Other'], cur = fv(M, 'ex-cat', e ? e.category : M.fromFunds ? 'Events' : 'Software & tools');
+  const catOpts = (cats.includes(cur) || !cur ? cats : [cur].concat(cats)).map(x => [x, x]);
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet fsheet" style="max-width:520px"><div class="row between"><h2>' + (e ? 'Edit expense' : 'Add expense') + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
+    fSel('ex-fund', 'Account', FUNDS, fv(M, 'ex-fund', e ? e.fund || 'gioia' : S.fAcct || 'gioia'), true) + fIn('ex-name', 'Description', fv(M, 'ex-name', e ? e.name : ''), 'text', true, ' placeholder="e.g. Year-end dinner"') +
+    '<div class="meta">' + fIn('ex-amt', 'Amount (S$)', fv(M, 'ex-amt', e ? e.amount : ''), 'number', true, ' min="0" step="0.01"') + fSel('ex-cat', 'Category', catOpts, cur) + '</div>' +
+    '<div class="meta">' + fIn('ex-date', 'Date', fv(M, 'ex-date', e ? e.date : today), 'date', true) + fIn('ex-by', 'Paid by', fv(M, 'ex-by', e ? e.paidBy : 'Gioia')) + '</div>' + fIn('ex-note', 'Notes (optional)', fv(M, 'ex-note', e ? e.note : ''), 'area') + attBox(M) +
+    '<div class="row">' + btn(e ? 'Save changes' : 'Add expense', 'exp-save') + (e ? btn('Delete', 'bexp-del', { id: e.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
+}
+function fundViewModal(M) {
+  const r = fundRecs().find(z => z.kind === M.k && z.id === M.id); if (!r) return '';
+  const k = S.fAcct || '', d = (l, v) => '<div class="exd"><span>' + l + '</span><span>' + v + '</span></div>';
+  const title = r.kind === 'xfer' ? 'Transfer' : r.kind === 'in' ? 'Income' : 'Expense';
+  const effects = r.kind === 'xfer' ? d('From', esc(fName(r.acct)) + ' <span class="num fout">−' + sm(r.amount) + '</span>') + d('To', esc(fName(r.to)) + ' <span class="num fin">+' + sm(r.amount) + '</span>') : d('Account', esc(fName(r.acct)));
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet fsheet" style="max-width:520px"><div class="row between"><h2>' + title + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:12px">' +
+    '<div><div class="fview-amt ' + (r.kind === 'in' ? 'fin' : r.kind === 'exp' ? 'fout' : '') + '">' + sm(r.amount) + '</div><div>' + esc(r.desc || title) + '</div></div>' +
+    '<div class="card" style="padding:4px 16px">' + effects + d('Date', esc(dlong(r.date))) + (r.category ? d('Category', esc(r.category)) : '') + (r.kind === 'exp' && r.src.paidBy ? d('Paid by', esc(r.src.paidBy)) : '') + (r.note ? d('Notes', esc(r.note)) : '') + d('Recorded', esc((r.src.by || '') + (r.src.at ? ', ' + dshort(String(r.src.at).slice(0, 10)) : '')) + (r.src.edBy ? '<br><span class="small muted">Edited by ' + esc(r.src.edBy) + '</span>' : '')) + '</div>' +
+    (r.kind === 'xfer' ? '' : !fCounts(r.acct, r.date) ? '<p class="small muted" style="margin:0">Dated before ' + esc(fName(r.acct)) + '\'s opening balance, so it is already part of that balance and not counted again.</p>' : '') +
+    '<div class="stack" style="gap:8px"><h3 class="fath">Attachments</h3>' + (r.files.length ? r.files.map(f => '<div class="fatrow">' + I(fileIco(f), 'sm') + '<span class="fatname">' + esc(f.name) + '</span><a class="link small" href="/api/fund-file/' + encodeURIComponent(f.id) + '" target="_blank" rel="noopener">View</a><a class="link small" href="/api/fund-file/' + encodeURIComponent(f.id) + '?dl=1">Download</a></div>').join('') : '<p class="small muted" style="margin:0">None yet. Edit to add a receipt or confirmation.</p>') + '</div>' +
+    '<div class="row">' + btn(I('edit', 'sm') + 'Edit', 'f-edit', { kind: r.kind, id: r.id }) + btn('Close', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
+}
+function fundOpenModal(M) {
+  const o = fOpen(M.k) || {};
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:460px"><div class="row between"><h2>Opening balance · ' + esc(fName(M.k)) + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
+    '<p class="small muted" style="margin:0">The bank balance on the day you start tracking. Records dated before this day are already in it, so they are not counted again.</p>' +
+    '<div class="meta">' + fIn('fo-amt', 'Balance (S$)', o.amount != null ? o.amount : '', 'number', true, ' step="0.01"') + fIn('fo-date', 'As at', o.date || fToday(), 'date', true) + '</div>' +
+    '<div class="row">' + btn('Save', 'f-open-save', { k: M.k }) + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
+}
+function fundExportModal(M) {
+  const y = fToday().slice(0, 4);
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:460px"><div class="row between"><h2>Export for the accountant</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
+    fSel('fx-acct', 'Account', [['', 'All three accounts']].concat(FUNDS), S.fAcct || '') + '<div class="meta">' + fIn('fx-from', 'From', S.fFrom || y + '-01-01', 'date', true) + fIn('fx-to', 'To', S.fTo || y + '-12-31', 'date', true) + '</div>' +
+    '<p class="small muted" style="margin:0">An Excel file with a summary for each account (opening, money in and out, transfers, closing) and every transaction with its attachments listed.</p>' +
+    '<div class="row">' + btn(I('download', 'sm') + 'Download', 'f-export-go') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
+}
+function fundWorkbook(acct, from, to) {
+  const ks = acct ? [acct] : FUNDS.map(z => z[0]), all = fundRecs().slice().reverse(), r2 = n => Math.round(n * 100) / 100;
+  const before = k => { const o = fOpen(k); return r2((o && o.date <= from ? o.amount : 0) + all.reduce((s, r) => s + (fCounted(r, k) && r.date < from ? fEffect(r, k) : 0), 0)); };
+  const summary = [['Account', 'Balance at ' + from + ' (S$)', 'Income (S$)', 'Expenses (S$)', 'Transfers in (S$)', 'Transfers out (S$)', 'Balance at ' + to + ' (S$)']];
+  ks.forEach(k => { const inR = all.filter(r => r.date >= from && r.date <= to && fCounted(r, k)); const o = fOpen(k), openIn = o && o.date > from && o.date <= to ? o.amount : 0;
+    const inc = inR.filter(r => r.kind === 'in').reduce((s, r) => s + r.amount, 0), exp = inR.filter(r => r.kind === 'exp').reduce((s, r) => s + r.amount, 0), xin = inR.filter(r => r.kind === 'xfer' && r.to === k).reduce((s, r) => s + r.amount, 0), xout = inR.filter(r => r.kind === 'xfer' && r.acct === k).reduce((s, r) => s + r.amount, 0);
+    summary.push([fName(k), before(k) + openIn, r2(inc), r2(exp), r2(xin), r2(xout), r2(before(k) + openIn + inc - exp + xin - xout)]); });
+  if (o0()) summary.push([], ['Opening balances: ' + FUNDS.filter(z => ks.includes(z[0]) && fOpen(z[0])).map(z => z[1] + ' ' + fOpen(z[0]).amount + ' on ' + fOpen(z[0]).date).join('; ')]);
+  function o0() { return ks.some(k => fOpen(k)); }
+  const head = ['Date', 'Account', 'Type', 'Description', 'Category', 'Money in (S$)', 'Money out (S$)'].concat(acct ? ['Balance (S$)'] : []).concat(['Notes', 'Attachments', 'Counted']);
+  let run = acct ? before(acct) : 0; const tx = [head];
+  all.filter(r => r.date >= from && r.date <= to && ks.some(k => fEffect(r, k) !== 0)).forEach(r => {
+    const ok = acct ? fCounted(r, acct) : fCounts(r.acct, r.date), inA = r.kind === 'in' ? r.amount : r.kind === 'xfer' && acct && r.to === acct ? r.amount : 0, outA = r.kind === 'exp' ? r.amount : r.kind === 'xfer' && acct && r.acct === acct ? r.amount : 0;
+    if (acct && ok) run = r2(run + inA - outA);
+    tx.push([r.date, r.kind === 'xfer' ? fName(r.acct) + ' → ' + fName(r.to) : fName(r.acct), r.kind === 'xfer' ? 'Transfer' : r.kind === 'in' ? 'Income' : 'Expense', r.desc, r.category, inA ? r2(inA) : '', outA ? r2(outA) : ''].concat(acct ? [ok ? run : ''] : []).concat([r.note, r.files.map(f => f.name).join(', '), ok ? 'Yes' : 'No, before the opening balance']));
+  });
+  return xlsx([{ name: 'Summary', rows: summary }, { name: 'Transactions', rows: tx }]);
+}
+async function fUpload(files) {
+  const M = S.modal; if (!M) return; fSync(); M.up = true; render();
+  const acct = (M.v && (M.v['ft-acct'] || M.v['ex-fund'])) || 'gioia';
+  for (const f of files) {
+    if (f.size > 25 * 1024 * 1024) { toast(f.name + ' is over 25 MB.'); continue; }
+    try { const r = await fetch('/api/fund-upload?acct=' + encodeURIComponent(acct) + '&name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f }), j = await r.json();
+      if (j.error) { toast(j.error); continue; } (M.files = M.files || []).push({ id: j.fileId, name: f.name, type: f.type || '' }); } catch (er) { toast(f.name + ' did not upload. Check your connection and try again.'); }
+  }
+  if (S.modal === M) { M.up = false; render(); }
 }
 /* ---------- Accounts: a short overview, with each detailed list on its own page ----------
    income is recognised in the month it is scheduled (each monthly invoice, one-off services in the month of their invoice);
@@ -1305,7 +1456,7 @@ function catCard(p) {
 }
 function bizCard(p) {
   const l = bizList(p).sort((a, b) => b.date.localeCompare(a.date));
-  const rows = l.map(x => '<button class="bxr" data-a="bexp-edit" data-id="' + x.id + '"><span><b>' + esc(x.name) + '</b><span class="small muted"> · ' + esc(x.category || 'Other') + '</span></span><span class="small muted">' + dshort(x.date) + '</span><span class="num">' + sm(x.amount) + '</span></button>').join('');
+  const rows = l.map(x => '<button class="bxr" data-a="bexp-edit" data-id="' + x.id + '"><span><b>' + esc(x.name) + '</b><span class="small muted"> · ' + esc(x.category || 'Other') + ' · ' + esc(fName(x.fund || 'gioia')) + ((x.files || []).length ? ' · ' + x.files.length + ' attachment' + (x.files.length === 1 ? '' : 's') : '') + '</span></span><span class="small muted">' + dshort(x.date) + '</span><span class="num">' + sm(x.amount) + '</span></button>').join('');
   return '<div class="card stack"><div class="row between" style="align-items:center"><div><h2 class="aph">General business expenses</h2><p class="muted small" style="margin:2px 0 0">Not assigned to a client.</p></div>' + btn(I('plus', 'sm') + 'Add expense', 'bexp-new', {}, 'ghost') + '</div>' + (rows ? '<div class="bxlist">' + rows + '</div>' : '') + '<div class="acr actot bxtot"><span><b>Total</b></span><b class="num">' + sm(sumA(l)) + '</b></div></div>';
 }
 function incomePage() {
@@ -2046,7 +2197,7 @@ function settingsPage() {
 // the badge counts only tasks waiting on you right now: your current step, or your task when it isn't with the client
 function myOpenCount() { let n = S.role === 'client' ? 0 : myVisits().filter(v => !/^(Visit coming up|Waiting for her times)/.test(v.step)).length; S.clients.forEach(c => c.tasks.forEach(t => { if (!taskOpen(c, t) || t.status === 'done') return; const cs = curStage(t); if (staged(t) ? (cs && cs.owner === 'gioia' && cs.assignee === S.me) : (t.assignee === S.me && !waitsClient(t))) n++; })); return n; }
 function sidebar() {
-  const nav = vendorMe() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Projects', 'building'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['help', 'Help', 'help']] : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['calendar', 'Calendar', 'cal'], ['koms', 'KOMs', 'camera', 'admin'], ['billing', 'Accounts', 'chart', 'admin'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help']];
+  const nav = vendorMe() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Projects', 'building'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['help', 'Help', 'help']] : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['calendar', 'Calendar', 'cal'], ['koms', 'KOMs', 'camera', 'admin'], ['billing', 'Accounts', 'chart', 'admin'], ['funds', 'Funds', 'wallet', 'admin'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help']];
   const bv = ['import', 'newproj'].includes(S.view) ? 'clients' : S.view === 'task' ? (S.back || {}).view : S.view, cur = bv === 'acct' ? 'billing' : bv === 'client' ? 'clients' : bv === 'ws' || bv === 'workspaces' ? 'clients' : bv, n = myOpenCount();
   return '<aside class="side"><div class="logo">' + logoImg('white', 46) + '<span class="desk">Dashboard</span></div><div class="sidelab">' + (isAdmin() ? 'Admin' : 'Team') + '</div>' + nav.filter(x => !x[3] || (x[3] === 'admin' ? isAdmin() : !isAdmin())).map(([k, l, ic]) => '<button class="nav" data-a="nav" data-v="' + k + '" aria-current="' + (cur === k) + '">' + I(ic) + '<span class="lbl">' + l + '</span>' + (k === 'mytasks' && n ? '<span class="badge">' + n + '</span>' : '') + (k === 'billing' && billsWaiting() ? '<span class="badge">' + billsWaiting() + '</span>' : '') + '</button>').join('') +
     (isAdmin() ? '<div class="foot"><button class="nav" data-a="nav" data-v="settings" aria-current="' + (cur === 'settings') + '">' + I('cog') + '<span class="lbl">Settings</span></button></div>' : '') + '</aside>';
@@ -2067,7 +2218,7 @@ function tabbar() {
   const main = vendorMe() ? [['mytasks', 'My tasks', 'check'], ['clients', 'Projects', 'building'], ['earnings', 'Fees', 'coins'], ['files', 'Files', 'folder']]
     : isAdmin() ? [['mytasks', 'My tasks', 'check'], ['calendar', 'Calendar', 'cal'], ['clients', 'Clients', 'building'], ['billing', 'Accounts', 'chart']]
     : [['mytasks', 'My tasks', 'check'], ['clients', 'Clients', 'building'], ['calendar', 'Calendar', 'cal'], ['earnings', 'Fees', 'coins']];
-  const more = (vendorMe() ? [['help', 'Help', 'help']] : [['calendar', 'Calendar', 'cal'], ['koms', 'KOMs', 'camera', 'admin'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help'], ['settings', 'Settings', 'cog', 'admin']])
+  const more = (vendorMe() ? [['help', 'Help', 'help']] : [['calendar', 'Calendar', 'cal'], ['koms', 'KOMs', 'camera', 'admin'], ['funds', 'Funds', 'wallet', 'admin'], ['earnings', 'Fees & payouts', 'coins'], ['files', 'Files', 'folder'], ['team', 'Team', 'users', 'admin'], ['templates', 'Templates', 'list'], ['catalogue', 'Service catalogue', 'layers', 'admin'], ['help', 'Help', 'help'], ['settings', 'Settings', 'cog', 'admin']])
     .filter(x => !main.some(m => m[0] === x[0]) && (!x[3] || isAdmin()));
   const inMore = more.some(x => x[0] === cur);
   return (S.moreOpen ? '<div class="tbsheet-bg" data-a="tb-more"></div><div class="tbsheet" role="menu">' + more.map(([k, l, ic]) => '<button class="tbrow" role="menuitem" data-a="nav" data-v="' + k + '" aria-current="' + (cur === k) + '">' + I(ic) + '<span>' + l + '</span>' + I('chev', 'sm') + '</button>').join('') + '<button class="tbrow" data-a="a2hs-open">' + I('download') + '<span>Add to home screen</span>' + I('chev', 'sm') + '</button></div>' : '') +
@@ -2085,7 +2236,7 @@ function topRight() {
   return '<div class="row" style="gap:6px;margin-left:auto;position:relative"><div style="position:relative"><button class="iconbtn" data-a="menu" data-m="bell" aria-label="Notifications">' + I('bell') + (n ? '<span class="badge">' + n + '</span>' : '') + '</button>' + (S.menu === 'bell' ? bellMenu() : '') + '</div><div style="position:relative"><button class="me" data-a="menu" data-m="me" aria-label="Account and view switcher"><span class="av lg' + (D.me.pic ? ' pic' : '') + '">' + (D.me.pic ? picImg(D.me.pic, who) : initials(who)) + '</span>' + I('down', 'sm') + '</button>' + (S.menu === 'me' ? meMenu() : '') + '</div></div>';
 }
 function staffShell() {
-  const c = client(), page = { help: helpPage, task: () => taskPage(c, c.tasks.find(x => x.id === S.tid)), clients: clientsPage, client: () => c ? clientPage(c) : clientsPage(), ws: () => c ? workspacePage(c) : clientsPage(), workspaces: workspacesPage, mytasks: myTasksPage, files: filesPage, calendar: calendarPage, billing: billingPage, acct: () => c ? acctPage(c) : billingPage(), import: importPage, earnings: earningsPage, templates: templatesPage, koms: () => isAdmin() ? komsPage() : myTasksPage(), newproj: wizardPage, catalogue: cataloguePage, team: teamPage, settings: settingsPage }[S.view]();
+  const c = client(), page = { help: helpPage, task: () => taskPage(c, c.tasks.find(x => x.id === S.tid)), clients: clientsPage, client: () => c ? clientPage(c) : clientsPage(), ws: () => c ? workspacePage(c) : clientsPage(), workspaces: workspacesPage, mytasks: myTasksPage, files: filesPage, calendar: calendarPage, billing: billingPage, funds: () => isAdmin() ? fundsPage() : myTasksPage(), acct: () => c ? acctPage(c) : billingPage(), import: importPage, earnings: earningsPage, templates: templatesPage, koms: () => isAdmin() ? komsPage() : myTasksPage(), newproj: wizardPage, catalogue: cataloguePage, team: teamPage, settings: settingsPage }[S.view]();
   return '<div class="app">' + sidebar() + '<div class="main"><header class="topbar"><div class="search">' + I('search') + '<input id="gsearch" type="search" placeholder="Search clients, deliverables, tasks, files…" value="' + esc(S.q) + '" autocomplete="off" aria-label="Search"><div id="sres"></div></div>' + topRight() + '</header><main class="page">' + page + '</main></div></div>';
 }
 
@@ -3338,6 +3489,7 @@ function render() {
   if (S.modal && S.modal.kind === 'doc') { const dc = S.modal.temp || cAll().find(x => x.id === S.modal.cid) || c; overlay += S.modal.type === 'bill' ? '<div class="modal" data-a="close-bg-modal"><div class="sheet"><div class="row between noprint" style="margin-bottom:12px"><h2>' + (S.modal.back ? 'Preview: invoice ' : 'Invoice ') + esc(S.modal.bill.no) + '</h2><div class="row">' + btn(I('download', 'sm') + 'Print or save as PDF', 'print', {}, 'ghost') + btn(S.modal.back ? 'Back' : 'Close', S.modal.back ? 'bill-back' : 'close-modal', {}, 'quiet') + '</div></div>' + billDoc(S.modal.bill) + '</div></div>' : '<div class="modal" data-a="close-bg-modal"><div class="sheet"><div class="row between noprint" style="margin-bottom:12px"><h2>' + (S.modal.type === 'quote' ? (S.modal.temp ? 'Preview: quotation ' : 'Quotation ') + esc(dc.quote.no) : 'Invoice') + '</h2><div class="row">' + btn(I('download', 'sm') + 'Print or save as PDF', 'print', {}, 'ghost') + btn(S.modal.temp ? 'Back to the quotation' : 'Close', 'close-modal', {}, 'quiet') + '</div></div>' + docHtml(dc, S.modal.type, S.modal.m) + '</div></div>'; }
   if (S.modal && S.modal.kind === 'link') overlay += linkDrawer();
   if (S.modal && S.modal.kind === 'exp') overlay += expModal(S.modal);
+  if (S.modal && isAdmin()) { const fm = { fundtx: fundTxModal, fundview: fundViewModal, fundopen: fundOpenModal, fundexp: fundExportModal }[S.modal.kind]; if (fm) overlay += fm(S.modal); }
   if (S.modal && S.modal.kind === 'ev') overlay += evModal(S.modal);
   if (S.modal && S.modal.kind === 'kmsg') overlay += kmEditor(S.modal);
   if (S.modal && ['kom', 'slpick', 'kcfg', 'keng', 'krep', 'kd2', 'krtext', 'kvmore', 'kengage', 'kgoal', 'krgo', 'krins', 'kref', 'kredit', 'ksteps', 'jsedit', 'kitem'].includes(S.modal.kind)) overlay += komModals(S.modal);
@@ -3821,7 +3973,7 @@ function adopt(st) {
   const goQ = new URLSearchParams(location.search).get('go'); let go = goQ; try { if (goQ) sessionStorage.setItem('go', goQ); else go = sessionStorage.getItem('go'); } catch (e) {}
   if (D.me && ['admin', 'team', 'client'].includes(D.me.role) && go && !S.goDone) { S.goDone = true; try { sessionStorage.removeItem('go'); history.replaceState(history.state, '', location.pathname); } catch (e) {} setTimeout(() => { openGo(go); render(); }, 0); }
   if (!D.me || !['admin', 'team', 'client'].includes(D.me.role)) return;
-  S.brand = D.brand; S.team = D.team || []; S.catalogue = D.catalogue || []; S.allClients = D.clients || []; S.clients = S.allClients.filter(c => !c.oneoff); S.allAccounts = D.accounts || []; S.accounts = S.allAccounts.filter(a => !a.oneoff); S.payouts = D.payouts || []; S.fees = D.fees || []; S.feed = (D.feed || []).map(e => personal(e)); S.nextQuote = D.nextQuote || 0; S.invFormat = D.invFormat || ''; S.templates = D.templates || []; S.prepTemplates = D.prepTemplates || []; S.bills = D.bills || []; S.bizexp = D.bizexp || []; S.tiers = D.tiers || []; S.koms = D.koms || []; S.komMsgs = D.komMsgs || {}; S.myBank = D.myBank || null; S.myPay = D.myPay || '';
+  S.brand = D.brand; S.funds = D.funds || { open: {}, tx: [] }; S.team = D.team || []; S.catalogue = D.catalogue || []; S.allClients = D.clients || []; S.clients = S.allClients.filter(c => !c.oneoff); S.allAccounts = D.accounts || []; S.accounts = S.allAccounts.filter(a => !a.oneoff); S.payouts = D.payouts || []; S.fees = D.fees || []; S.feed = (D.feed || []).map(e => personal(e)); S.nextQuote = D.nextQuote || 0; S.invFormat = D.invFormat || ''; S.templates = D.templates || []; S.prepTemplates = D.prepTemplates || []; S.bills = D.bills || []; S.bizexp = D.bizexp || []; S.tiers = D.tiers || []; S.koms = D.koms || []; S.komMsgs = D.komMsgs || {}; S.myBank = D.myBank || null; S.myPay = D.myPay || '';
   cAll().forEach(c => { c.adhoc = c.adhoc || []; c.extra = c.extra || []; c.files = c.files || []; c.tasks.forEach(t => { t.desc = t.desc || ''; t.due = t.due || ''; t.history = t.history || []; t.comments = t.comments || []; t.files = t.files || []; }); });
   if (/signin=failed/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) {}
   S.role = D.me.role === 'client' ? 'client' : 'admin'; S.me = D.me.id || '';
@@ -3972,6 +4124,20 @@ const ACT = {
   'ac-open'(d) { const o = S.acShut || []; S.acShut = o.includes(d.id) ? o.filter(x => x !== d.id) : [...o, d.id]; },
   'ap-open'(d) { const o = S.apOpen || []; S.apOpen = o.includes(d.id) ? o.filter(x => x !== d.id) : [...o, d.id]; },
   'bexp-new'() { S.modal = { kind: 'exp', biz: true }; },
+  'f-acct'(d) { S.fAcct = d.k || ''; },
+  'f-clear'() { S.fq = ''; S.fFrom = ''; S.fTo = ''; },
+  'f-new'(d) { S.modal = d.kind === 'exp' ? { kind: 'exp', biz: true, fromFunds: true } : { kind: 'fundtx', fk: d.kind }; },
+  'f-view'(d) { S.modal = { kind: 'fundview', k: d.kind, id: d.id }; },
+  'f-edit'(d) { S.modal = d.kind === 'exp' ? { kind: 'exp', biz: true, id: d.id, fromFunds: true } : { kind: 'fundtx', fk: d.kind, id: d.id }; },
+  'f-open'(d) { S.modal = { kind: 'fundopen', k: d.k }; },
+  async 'f-open-save'(d) { const r = await api('fund-open', { acct: d.k, amount: val('fo-amt'), date: val('fo-date') }, { cid: '', msg: 'Opening balance saved.' }); if (r) S.modal = null; },
+  'f-rmfile'(d) { fSync(); const M = S.modal; if (M && M.files) M.files.splice(Number(d.i), 1); },
+  async 'f-save'() { const M = S.modal; if (M.up) { toast('Wait for the upload to finish.'); return; } fSync();
+    const r = await api('fund-save', { id: M.id || '', kind: M.fk, acct: val('ft-acct'), to: val('ft-to'), date: val('ft-date'), amount: val('ft-amt'), desc: val('ft-desc'), category: val('ft-cat'), note: val('ft-note'), files: M.files || [] }, { cid: '', msg: M.fk === 'xfer' ? (M.id ? 'Transfer saved.' : 'Transfer recorded.') : M.id ? 'Income saved.' : 'Income added.' }); if (r) S.modal = null; },
+  async 'f-del'(d) { if (!confirm('Delete this record? Both balances it touched will update.')) return 'skip'; const r = await api('fund-del', { id: d.id }, { cid: '', msg: 'Deleted.' }); if (r) S.modal = null; },
+  'f-export'() { S.modal = { kind: 'fundexp' }; },
+  'f-export-go'() { const a = val('fx-acct'), from = val('fx-from'), to = val('fx-to'); if (!from || !to || from > to) { toast('Choose a date range.'); return 'skip'; }
+    const b = fundWorkbook(a, from, to), u = URL.createObjectURL(b), el = document.createElement('a'); el.href = u; el.download = 'Funds ' + (a ? fName(a) : 'all accounts') + ' ' + from + ' to ' + to + '.xlsx'; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000); S.modal = null; toast('Exported.'); },
   'bexp-edit'(d) { S.modal = { kind: 'exp', biz: true, id: d.id }; },
   async 'bexp-del'(d) { const r = await api('bexp-del', { id: d.id }, { msg: 'Expense removed.' }); if (r) S.modal = null; },
   async 'q-unlock'(d) { await api('q-unlock', { all: d.v === '1' }, { msg: d.v === '1' ? 'All committed months are open once the first payment is in.' : 'Months open as each invoice is paid.' }); },
@@ -4027,7 +4193,7 @@ const ACT = {
   async 'exp-del'(d) { const r = await api('exp-del', { id: d.id }, { msg: 'Expense removed.' }); if (r) { S.modal = null; S.expSel = ''; } },
   async 'exp-save'() {
     const M = S.modal; if (M.pick) M.cid = val('ex-cid'); if (M.cid === '_biz') { M.biz = true; M.cid = ''; }
-    if (M.biz) { const r = await api('bexp-save', { id: M.id || '', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), paidBy: val('ex-by'), note: val('ex-note') }, { msg: M.id ? 'Expense saved.' : 'Expense added.' }); if (r) S.modal = null; return; } const fi = document.getElementById('ex-file'), f = fi && fi.files[0], p = { id: M.id || '', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), paidBy: val('ex-by'), note: val('ex-note'), dropFile: !!M.drop };
+    if (M.biz) { if (M.up) { toast('Wait for the upload to finish.'); return; } fSync(); const r = await api('bexp-save', { id: M.id || '', fund: val('ex-fund') || 'gioia', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), paidBy: val('ex-by'), note: val('ex-note'), files: M.files || [] }, { msg: M.id ? 'Expense saved.' : 'Expense added.' }); if (r) S.modal = null; return; } const fi = document.getElementById('ex-file'), f = fi && fi.files[0], p = { id: M.id || '', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), paidBy: val('ex-by'), note: val('ex-note'), dropFile: !!M.drop };
     if (f) { if (f.size > 25 * 1024 * 1024) { toast('That receipt is over 25 MB.'); return; } try { const r = await fetch('/api/receipt-upload?cid=' + encodeURIComponent(M.cid) + '&name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f }), j = await r.json(); if (j.error) { toast(j.error); return; } p.file = j.fileId; p.fileName = f.name; } catch (er) { toast('The receipt did not upload. Check your connection and try again.'); return; } }
     const r = await api('exp-save', p, { msg: M.id ? 'Expense saved.' : 'Expense added.', cid: M.cid }); if (r) { S.modal = null; if (!M.id) { const c = cAll().find(x => x.id === M.cid), last = c && (c.expenses || []).slice(-1)[0]; if (last) S.expSel = last.id; } }
   },
@@ -4421,7 +4587,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'km-text' && S.modal && S.modal.kind === 'kmsg') { S.modal.text = e.target.value; const p = kmPreview(e.target.value), el = document.getElementById('km-prev'); if (p && el) el.textContent = p.text; } });
 document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.kfsel; if (k) { S.kf[k] = e.target.value; render(); } });
-document.addEventListener('input', e => { if (e.target.id === 'gsearch') { S.q = e.target.value; renderSearch(); } else if (e.target.dataset.mtq) { S.mtq = e.target.value; render(); } else if (e.target.dataset.mlq) { S.mlQ = e.target.value; S.mlN = 8; render(); } else if (e.target.dataset.acq) { S.acq = e.target.value; render(); } else if (e.target.dataset.iq) { S.iq = e.target.value; render(); const el = document.querySelector('[data-iq]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } else if (e.target.dataset.afq) { S.afq = e.target.value; render(); } else if (e.target.id === 'kq' || e.target.id === 'slq' || e.target.id === 'kvq') { const id = e.target.id; if (id === 'kq') S.kq = e.target.value; else if (id === 'kvq') S.kvq = e.target.value; else { komSlSync(); S.modal.q = e.target.value; } render(); const el = document.getElementById(id); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } });
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.fq) { S.fq = e.target.value; render(); const el = document.querySelector('[data-fq]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } return; } if (e.target.id === 'gsearch') { S.q = e.target.value; renderSearch(); } else if (e.target.dataset.mtq) { S.mtq = e.target.value; render(); } else if (e.target.dataset.mlq) { S.mlQ = e.target.value; S.mlN = 8; render(); } else if (e.target.dataset.acq) { S.acq = e.target.value; render(); } else if (e.target.dataset.iq) { S.iq = e.target.value; render(); const el = document.querySelector('[data-iq]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } else if (e.target.dataset.afq) { S.afq = e.target.value; render(); } else if (e.target.id === 'kq' || e.target.id === 'slq' || e.target.id === 'kvq') { const id = e.target.id; if (id === 'kq') S.kq = e.target.value; else if (id === 'kvq') S.kvq = e.target.value; else { komSlSync(); S.modal.q = e.target.value; } render(); const el = document.getElementById(id); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } });
 async function uploadFiles(key, files) {
   const svcId = key === 'ws' ? S.ws : '', cid = S.cid; let last = null;
   for (const f of files) {
@@ -4435,6 +4601,8 @@ async function uploadFiles(key, files) {
   if (last) { adopt(last.state); render(); toast(files.length === 1 ? 'Uploaded to Google Drive.' : 'Files uploaded to Google Drive.'); }
 }
 document.addEventListener('change', async e => {
+  if (e.target && e.target.dataset && e.target.dataset.fup) { const fl = Array.from(e.target.files || []); e.target.value = ''; if (fl.length) fUpload(fl); return; }
+  if (e.target && e.target.dataset && e.target.dataset.fdate) { S[e.target.dataset.fdate === 'from' ? 'fFrom' : 'fTo'] = e.target.value; render(); return; }
   // the visit form: choosing the brand or the KOM updates the fee and outlets shown
   if (e.target && e.target.id === 'ls-same') { ['ls-date', 'ls-time'].forEach(id => { const f = document.getElementById(id); if (f) f.disabled = e.target.checked; }); return; }
   if (e.target && e.target.dataset && e.target.dataset.lead) { const t = e.target, d = t.dataset; if (t.value === 'closed') { S.modal = { kind: 'leadclose', cid: d.cid, id: d.lead, name: d.lname }; render(); return; }
