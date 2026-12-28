@@ -1562,7 +1562,7 @@ button.ftr{cursor:pointer}button.ftr:hover{background:var(--card-2)}
   .ftr > :nth-child(1){order:1;font-size:13px;color:var(--muted)}
   .ftr > .facc{order:2;text-align:right;font-size:13px;color:var(--muted)}
   .ftr > .fdesc{order:3;grid-column:1/-1}
-  .ftr > .fin{order:4;text-align:left}.ftr > .fout{order:5}
+  .ftr > .fin{order:4;text-align:left;grid-column:1}.ftr > .fout{order:5;text-align:right;grid-column:2}
   .ftr > .fatt{order:6;grid-column:1/-1}
   .ftr .nil{display:none}
   .ftr.ftot > span:empty{display:none}
