@@ -1189,11 +1189,12 @@ function fundExportModal(M) {
 function fundWorkbook(acct, from, to) {
   const ks = acct ? [acct] : FUNDS.map(z => z[0]), all = fundRecs().slice().reverse(), r2 = n => Math.round(n * 100) / 100;
   const before = k => { const o = fOpen(k); return r2((o && o.date <= from ? o.amount : 0) + all.reduce((s, r) => s + (fCounted(r, k) && r.date < from ? fEffect(r, k) : 0), 0)); };
-  const summary = [['Account', 'Balance at ' + from + ' (S$)', 'Income (S$)', 'Expenses (S$)', 'Transfers in (S$)', 'Transfers out (S$)', 'Balance at ' + to + ' (S$)']];
+  const summary = [['Account', 'Start balance (S$)', 'Income (S$)', 'Expenses (S$)', 'Transfers in (S$)', 'Transfers out (S$)', 'Balance at ' + to + ' (S$)']];
   ks.forEach(k => { const inR = all.filter(r => r.date >= from && r.date <= to && fCounted(r, k)); const o = fOpen(k), openIn = o && o.date > from && o.date <= to ? o.amount : 0;
     const inc = inR.filter(r => r.kind === 'in').reduce((s, r) => s + r.amount, 0), exp = inR.filter(r => r.kind === 'exp').reduce((s, r) => s + r.amount, 0), xin = inR.filter(r => r.kind === 'xfer' && r.to === k).reduce((s, r) => s + r.amount, 0), xout = inR.filter(r => r.kind === 'xfer' && r.acct === k).reduce((s, r) => s + r.amount, 0);
     summary.push([fName(k), before(k) + openIn, r2(inc), r2(exp), r2(xin), r2(xout), r2(before(k) + openIn + inc - exp + xin - xout)]); });
-  if (o0()) summary.push([], ['Opening balances: ' + FUNDS.filter(z => ks.includes(z[0]) && fOpen(z[0])).map(z => z[1] + ' ' + fOpen(z[0]).amount + ' on ' + fOpen(z[0]).date).join('; ')]);
+  summary.push([], ['Start balance: the balance on ' + from + ', or the opening balance when that is set later than ' + from + '.']);
+  if (o0()) summary.push(['Opening balances: ' + FUNDS.filter(z => ks.includes(z[0]) && fOpen(z[0])).map(z => z[1] + ' ' + fOpen(z[0]).amount + ' on ' + fOpen(z[0]).date).join('; ')]);
   function o0() { return ks.some(k => fOpen(k)); }
   const head = ['Date', 'Account', 'Type', 'Description', 'Category', 'Money in (S$)', 'Money out (S$)'].concat(acct ? ['Balance (S$)'] : []).concat(['Notes', 'Attachments', 'Counted']);
   let run = acct ? before(acct) : 0; const tx = [head];
@@ -1798,7 +1799,8 @@ The bell shows the latest 40 plus every unread. Tap one to open it and mark it r
 - **Unfinished work moving to next month:** use Postpone task on the task. It is labelled "Carried from (month)" and listed automatically on the new month's invoice as "Carried forward from (month), already paid, no extra charge". The client sees it in the portal and on the invoice.
 - **Invoice notes:** on any invoice's ⋯ menu, choose Add a note. It prints on the invoice and the client sees it.
 - **Ad spend:** on the project's Invoices tab, Track ad spend, one month at a time. (1) Bill the ad budget, per platform, before GST (9% added as its own line) or including GST, with its own invoice date and due date. It is its own invoice ending -AD, listed with the other invoices in date order. Change dates and Undo stay available until it is paid. (2) Record what went on the card (including or before GST) and whose card: a team member's card becomes a card claim in their Fees & payouts, updated each time you save until it is paid back. Each month stands on its own; nothing carries over. Ad spend is not counted as income or profit, and card claims are not counted as project costs.
-- **General business expenses** (not for any client, such as software or rent): Add expense on that card. They are not counted in client profit.
+- **General business expenses** (not for any client, such as software or rent): Add expense on that card. They are not counted in client profit. Each one belongs to one of the three bank accounts (GIOIA, The Ladies Cue, The Babies Cue) and can carry receipts; they are the same records as the expenses on the Funds page.
+- **Funds** (admins only): the three bank accounts. Each card shows the balance worked out from the opening balance and the records since. **Set it / Edit** under a card sets the opening balance and the date it is from; records dated before that are already in it and are listed but not counted. **Add income**, **Add expense** and **Transfer funds** record money in, out and between the accounts; a transfer is one linked record that takes the amount from one account and adds it to the other, and in All accounts it is not counted as money in or out. Click a transaction to see its details and attachments, then Edit to change it (balances update, including when an expense moves to another account) or add receipts, screenshots and PDFs. Search, pick an account or set From and To dates to filter. **Export** gives an Excel file for a chosen account and date range for the accountant.
 - Pick a month or year at the top. Export for finance gives one workbook with every sheet.`],
     ['Records and housekeeping', `- **Task timeline:** steps, files (incl. deleted), comments, assignment and due dates. Latest 5, Show all.
 - **Project Activity tab:** everything on the project. **Accounts, Audit and History:** money changes.
@@ -1970,6 +1972,13 @@ const HELP = {
       ['What are the steps for a new client?', '1. New project: add the company and the client\'s Google email. 2. Build the quotation from the Service catalogue, with the months, discounts and any deposit. 3. Send the proposal: the client reads it, agrees to the Terms and accepts in the portal. If they signed on paper, mark it accepted and use Record the signed copy. 4. Email the portal invite. 5. When the first invoice or deposit is paid, use Mark as paid, then Start preparation and apply a preparation template.'],
       ['Where do I set the Terms and Conditions?', 'In Settings. Every proposal shows them, and each client keeps a copy of the version they accepted.'],
       ['How do deposits work?', 'Set the deposit on the quotation: a percentage, a fixed amount, or a number of months of fees. It is either taken off the first invoice, or held as a security deposit that you use against an invoice or refund from the deposit card.']
+    ]],
+    ['Funds', [
+      ['How do I start tracking a bank account?', 'On Funds, click Set it under the account and enter the bank balance and the date it is from. Records dated before that day are already in the balance, so they are listed but not counted.'],
+      ['How do I record GIOIA giving money to The Babies Cue?', 'Click Transfer funds, choose GIOIA as From and The Babies Cue as To, enter the amount and date, and attach the transfer confirmation if you have one. It takes the amount from GIOIA and adds it to The Babies Cue, and shows in both accounts.'],
+      ['How do I attach a receipt to an expense?', 'In Add expense (or Edit on an existing one), click Add attachment and choose one or more PDFs, photos or screenshots. Each can be viewed, downloaded or removed later.'],
+      ['Are the Funds expenses the same as the business expenses in Accounts?', 'Yes, one list. An expense added on Funds also shows under General business expenses in Accounts, and the other way round.'],
+      ['How do I send the year-end records to the accountant?', 'On Funds, click Export, pick the account (or all three) and the dates. The Excel file has a summary per account and every transaction with its attachments listed.']
     ]],
     ['Paying the team', [
       ['How do team invoices reach me?', 'Team members and vendors bill Gioia from Fees & payouts. Their invoices arrive under Accounts, in Invoices from the team, and you get an email. The number beside Accounts in the menu shows how many are waiting.'],
