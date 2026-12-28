@@ -1564,6 +1564,9 @@ button.ftr{cursor:pointer}button.ftr:hover{background:var(--card-2)}
   .ftr > .fdesc{order:3;grid-column:1/-1}
   .ftr > .fin{order:4;text-align:left}.ftr > .fout{order:5}
   .ftr > .fatt{order:6;grid-column:1/-1}
+  .ftr .nil{display:none}
   .ftr.ftot > span:empty{display:none}
+  .ftr.ftot{grid-template-columns:1fr auto auto}
+  .ftr.ftot > .small{grid-column:1/-1;order:1}
   .fcard-bal{font-size:28px}
 }
