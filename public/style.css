@@ -1572,3 +1572,5 @@ button.ftr{cursor:pointer}button.ftr:hover{background:var(--card-2)}
   .ftr.ftot > .small{grid-column:1/-1;order:1}
   .fcard-bal{font-size:28px}
 }
+.fowed{background:var(--accent-soft);border-color:transparent}
+.fowed .ico{vertical-align:-2px}
