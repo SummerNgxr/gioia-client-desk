@@ -3219,7 +3219,7 @@ function noteGo(e) {
     to('funds', { fAcct: '' });
     let id = e.bx || '', k = 'exp';
     if (!id && e.ft) { id = e.ft; k = e.fk || 'in'; }
-    if (!id) { const m = t0.match(/business expense (.+?)(?: \(S\$[\d,.]+\))?$/); const hit = m && (S.bizexp || []).filter(x => x.name === m[1]).slice(-1)[0]; if (hit) id = hit.id; }
+    if (!id) { const m = t0.match(/business expense (.+?)(?: \(S?\$[\d,.]+\))?$/); const hit = m && (S.bizexp || []).filter(x => x.name === m[1]).slice(-1)[0]; if (hit) id = hit.id; }
     if (id && fundRecs().some(r => r.kind === k && r.id === id)) S.modal = { kind: 'fundview', k, id };
     return;
   }
