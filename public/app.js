@@ -3214,6 +3214,15 @@ function noteGo(e) {
   const acc = (asub, cid) => to('billing', { asub, afc: cid || '' });
   const tab = (st, ct) => { if (cl) S.ptab = ct; else to('client', { ctab: st }); };
   const fee = hasH(/\bfees?\b|earned|paid you|^paid |payment details/i);
+  // Funds: business expenses, income, transfers, opening balances -> the Funds page, opening the record when it still exists
+  if (adm && (e.bx || e.ft || hasH(/business expense|opening balance|^(recorded|updated) (a transfer|income)|^removed (the transfer|the income)/i))) {
+    to('funds', { fAcct: '' });
+    let id = e.bx || '', k = 'exp';
+    if (!id && e.ft) { id = e.ft; k = e.fk || 'in'; }
+    if (!id) { const m = t0.match(/business expense (.+?)(?: \(S\$[\d,.]+\))?$/); const hit = m && (S.bizexp || []).filter(x => x.name === m[1]).slice(-1)[0]; if (hit) id = hit.id; }
+    if (id && fundRecs().some(r => r.kind === k && r.id === id)) S.modal = { kind: 'fundview', k, id };
+    return;
+  }
   if (!c) { // not about one project
     if (cl) { S.ptab = 'overview'; return; }
     if (String(e.cid || '').startsWith('a:') || has(/^deleted the client/i)) return to('clients');
