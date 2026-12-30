@@ -1575,5 +1575,7 @@ button.ftr{cursor:pointer}button.ftr:hover{background:var(--card-2)}
 .fowed{background:var(--accent-soft);border-color:transparent}
 .fowed .ico{vertical-align:-2px}
 
-.dpaid{margin:14px 0 0;padding:10px 14px;border:1.5px solid #2f6b45;color:#2f6b45;border-radius:8px;font-size:14px;letter-spacing:.02em;display:inline-block}
-.dpaid b{letter-spacing:.14em;text-transform:uppercase;margin-right:4px}
+.dstampwrap{display:flex;align-items:center;gap:18px;margin:22px 0 4px 6px}
+.dstamp{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:8px 22px 7px;border:3px solid #c8323c;outline:1.5px solid #c8323c;outline-offset:3px;border-radius:6px;color:#c8323c;transform:rotate(-10deg);opacity:.88;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.dstamp-p{font:800 34px/1 'Courier New',Courier,monospace;letter-spacing:.18em;margin-right:-.18em}
+.dstamp-d{font:700 13px/1 'Courier New',Courier,monospace;letter-spacing:.16em;border-top:1.5px solid #c8323c;padding-top:4px;margin-top:2px}
