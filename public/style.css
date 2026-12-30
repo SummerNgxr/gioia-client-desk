@@ -1574,3 +1574,6 @@ button.ftr{cursor:pointer}button.ftr:hover{background:var(--card-2)}
 }
 .fowed{background:var(--accent-soft);border-color:transparent}
 .fowed .ico{vertical-align:-2px}
+
+.dpaid{margin:14px 0 0;padding:10px 14px;border:1.5px solid #2f6b45;color:#2f6b45;border-radius:8px;font-size:14px;letter-spacing:.02em;display:inline-block}
+.dpaid b{letter-spacing:.14em;text-transform:uppercase;margin-right:4px}
