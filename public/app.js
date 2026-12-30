@@ -3241,7 +3241,12 @@ function noteGo(e) {
   if (!c) { // not about one project
     if (cl) { S.ptab = 'overview'; return; }
     if (String(e.cid || '').startsWith('a:') || has(/^deleted the client/i)) return to('clients');
-    if (has(/invoice/i)) return adm ? acc('teaminv') : to('earnings');
+    if (has(/invoice/i)) { // a team invoice: open it, on the list it is in (To pay or Paid)
+      const no = (t0.match(/invoice ([A-Z]{1,4}-\d{6}-\d+)/i) || [])[1], b = no && (S.bills || []).find(z => z.no === no);
+      if (adm) { acc('teaminv'); S.billF = b ? (b.status === 'paid' ? 'paid' : 'open') : 'all'; } else to('earnings');
+      if (b && !b.file) S.modal = { kind: 'doc', type: 'bill', bill: b };
+      return;
+    }
     if (has(/^paid |removed the payment/i)) return adm ? acc('history') : to('earnings');
     if (has(/payment details/i)) return adm ? to('team') : to('earnings');
     if (has(/welcome email| is now (an admin|a vendor|a team member)|profile photo/i)) return to(adm ? 'team' : 'mytasks');
