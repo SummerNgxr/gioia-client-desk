@@ -927,6 +927,7 @@ function filesPage() {
 }
 function feeWhere(f) {
   const c = cAll().find(x => x.id === f.cid);
+  if (f.exp) return { c, label: f.item, when: 'Expense you paid, to claim back' };
   if (!c) return { c, label: f.item || 'Removed project', when: '' };
   if (f.kind === 'item') return { c, label: f.item, when: f.reimb ? 'To claim back' : f.qi ? (c.oneoff ? c.company : pname(c)) + (f.rule === 'inv' ? ' · when the invoice is paid' : '') : 'One-off item' };
   if (f.kind === 'task') { const t = c.tasks.find(x => x.id === f.taskId), st = t && f.stage !== null && f.stage !== undefined && f.stage !== '' && t.stages ? t.stages[f.stage] : null, s = t ? ql(c, t.svc) : null;
@@ -939,6 +940,7 @@ function feeBase(c, s) { return !s ? 0 : s.adhoc ? (adhocOf(c, s.adhoc) || {}).a
 const fx = f => { const c = cAll().find(x => x.id === f.cid), earned = L.feeEarned(c, f), paid = f.paid || 0; return { c, earned, paid, owed: Math.max(0, earned - paid), state: L.feeState(c, f) }; };
 const KIND = { month: 'Monthly sum', task: 'Per task', item: 'One-off item' };
 function feeHow(f) {
+  if (f.exp) return 'Add it to an invoice to be paid back';
   if (f.kind === 'item') return 'Payable straight away';
   if (f.kind === 'task') return f.stage !== null && f.stage !== undefined && f.stage !== '' ? 'Payable when this step is completed' : 'Payable when the task is completed';
   const ts = L.feeTasks(fx(f).c, f), d = ts.filter(t => t.status === 'done').length;
@@ -950,8 +952,8 @@ function feeRowHtml(f, mode) {
   const w = feeWhere(f), m = member(f.member), k = fx(f), part = f.kind !== 'item' && k.earned > 0 && k.earned < f.amount;
   const icon = mode === 'mine' ? (w.c ? '<span title="' + esc(w.c.company) + '">' + logoTile(w.c.company, w.c.logo, 'width:36px;height:36px;font-size:12px;border-radius:9px') + '</span>' : I('building')) : avatar(f.member);
   return '<div class="tli ft-row" data-a="' + (mode === 'mine' ? 'fee-view' : 'fee-edit') + '" data-id="' + f.id + '"><span class="ticon ftic">' + icon + '</span>' +
-    '<span class="ftwho"><b>' + esc(mode === 'mine' ? (w.c ? w.c.company : '') : (m ? m.name : 'Removed member')) + '</b><br><span class="small muted">' + esc(mode === 'mine' ? pname(w.c) : cname(w.c)) + '</span></span>' +
-    '<span class="ftfor"><b class="ftlabel">' + esc(w.label) + '</b> <span class="chip ftkind">' + (f.reimb ? 'Card claim' : KIND[f.kind]) + '</span><br><span class="small muted">' + esc([mode === 'mine' ? '' : (m ? m.name : ''), w.step, w.when, f.note].filter(Boolean).join(' · ')) + '</span></span>' +
+    '<span class="ftwho"><b>' + esc(mode === 'mine' ? (w.c ? w.c.company : f.exp ? fName(f.fund) : '') : (m ? m.name : 'Removed member')) + '</b><br><span class="small muted">' + esc(mode === 'mine' ? pname(w.c) : w.c ? cname(w.c) : f.exp ? fName(f.fund) : '') + '</span></span>' +
+    '<span class="ftfor"><b class="ftlabel">' + esc(w.label) + '</b> <span class="chip ftkind">' + (f.reimb ? (f.exp ? 'Expense claim' : 'Card claim') : KIND[f.kind]) + '</span><br><span class="small muted">' + esc([mode === 'mine' ? '' : (m ? m.name : ''), w.step, w.when, f.note].filter(Boolean).join(' · ')) + '</span></span>' +
     '<span class="right num ftamt"><b>' + sm(f.amount) + '</b>' + (part || f.pct ? '<br><span class="small muted">' + (part ? sm(k.earned) + ' earned' : '') + (f.pct ? (part ? ' · ' : '') + f.pct + '%' : '') + '</span>' : '') + '</span>' +
     '<span class="ftst">' + feePill(f) + '<br><span class="small muted fthow">' + esc(feeHow(f)) + '</span></span>' + I('chev', 'sm') + '</div>';
 }
@@ -1001,8 +1003,8 @@ function pnlEntries(basis, cid) {
     }
   });
   cAll().filter(c => !cid || c.id === cid).forEach(c => (c.expenses || []).forEach(x => out.push({ k: pkIso(x.date), cid: c.id, dir: 'out', amount: x.amount, done: true, paid: x.amount, exp: true })));
-  if (basis === 'work') S.fees.filter(f => !cid || f.cid === cid).forEach(f => { const c = cAll().find(x => x.id === f.cid); let k = pkIso(f.created); if (c) { const t = f.kind === 'task' && c.tasks.find(z => z.id === f.taskId), m = f.kind === 'task' ? t && t.m : f.kind === 'item' ? 0 : f.m; if (m) { const x = ym(c, m); k = pk(x.y, x.mo); } } const st = fx(f); out.push({ k, cid: f.cid, dir: 'out', amount: f.amount, done: st.paid >= f.amount, paid: Math.min(st.paid, f.amount), earned: st.earned, fee: true }); });
-  else S.payouts.forEach(p => p.lines.forEach(l => { const f = S.fees.find(z => z.id === l.feeId); out.push({ k: pkIso(p.date), cid: f ? f.cid : '', dir: 'out', amount: l.amount, done: true }); }));
+  if (basis === 'work') S.fees.filter(f => !f.exp && (!cid || f.cid === cid)).forEach(f => { const c = cAll().find(x => x.id === f.cid); let k = pkIso(f.created); if (c) { const t = f.kind === 'task' && c.tasks.find(z => z.id === f.taskId), m = f.kind === 'task' ? t && t.m : f.kind === 'item' ? 0 : f.m; if (m) { const x = ym(c, m); k = pk(x.y, x.mo); } } const st = fx(f); out.push({ k, cid: f.cid, dir: 'out', amount: f.amount, done: st.paid >= f.amount, paid: Math.min(st.paid, f.amount), earned: st.earned, fee: true }); });
+  else S.payouts.forEach(p => p.lines.forEach(l => { const f = S.fees.find(z => z.id === l.feeId); if (f && f.exp) return; out.push({ k: pkIso(p.date), cid: f ? f.cid : '', dir: 'out', amount: l.amount, done: true }); }));
   return out.filter(e => e.amount && (!cid || e.cid === cid));
 }
 function pnlSection() {
@@ -1058,17 +1060,49 @@ function acctPage(c) {
   const ex = (c.expenses || []).slice().sort((a, b) => b.date.localeCompare(a.date)), sel = ex.find(x => x.id === S.expSel) || ex[0], eic = x => /photo|shoot|video|camera/i.test(x.name + ' ' + x.category) ? 'camera' : /print|brochure|flyer|banner/i.test(x.name + ' ' + x.category) ? 'printer' : 'coins';
   const exList = '<div class="card ftable"><div class="exr exh"><span>Expense</span><span class="right">Amount</span></div>' + ex.map(x => '<button class="exr' + (sel && sel.id === x.id ? ' on' : '') + '" data-a="exp-sel" data-id="' + x.id + '"><span class="row" style="gap:12px;flex-wrap:nowrap">' + I(eic(x)) + esc(x.name) + '</span><span class="num right">' + sm(x.amount) + '</span></button>').join('') + '<div class="extot"><b>Total</b><b class="num">' + sm(ex.reduce((a, x) => a + x.amount, 0)) + '</b></div></div>';
   const drow = (ic, l, v) => '<div class="exd"><span class="row" style="gap:10px">' + I(ic, 'sm') + l + '</span><span>' + v + '</span></div>';
-  const exDet = sel ? '<div class="card stack"><div class="row between"><h2>Expense details</h2><div class="row" style="gap:6px">' + btn(I('edit', 'sm') + 'Edit', 'exp-edit', { id: sel.id }, 'quiet') + '</div></div>' + drow('tag', 'Category', esc(sel.category || '—')) + drow('cal', 'Date', dlong(sel.date)) + drow('doc', 'Receipt', sel.file ? '<a class="link" href="/api/receipt/' + c.id + '/' + sel.id + '" target="_blank" rel="noopener">' + I('doc', 'sm') + esc(sel.fileName || 'Receipt') + '</a>' : '<span class="muted">None attached</span>') + drow('user', 'Paid by', esc(sel.paidBy || 'Gioia')) + (sel.note ? '<p class="small muted" style="margin:0">' + esc(sel.note) + '</p>' : '') + '</div>' : '';
+  const exDet = sel ? '<div class="card stack"><div class="row between"><h2>Expense details</h2><div class="row" style="gap:6px">' + btn(I('edit', 'sm') + 'Edit', 'exp-edit', { id: sel.id }, 'quiet') + '</div></div>' + drow('tag', 'Category', esc(sel.category || '—')) + drow('cal', 'Date', dlong(sel.date)) + drow('doc', 'Receipt', sel.file ? '<a class="link" href="/api/receipt/' + c.id + '/' + sel.id + '" target="_blank" rel="noopener">' + I('doc', 'sm') + esc(sel.fileName || 'Receipt') + '</a>' : '<span class="muted">None attached</span>') + drow('user', 'Paid by', esc(sel.paidBy || 'Gioia') + (claimInfo(sel) ? ' ' + claimInfo(sel).pill : '')) + (claimInfo(sel) ? '<p class="small muted" style="margin:0">' + esc(claimInfo(sel).text) + '</p>' : '') + (sel.note ? '<p class="small muted" style="margin:0">' + esc(sel.note) + '</p>' : '') + '</div>' : '';
   const sec4 = '<section class="stack" style="gap:14px"><div class="row between"><h1 class="sech">Project expenses</h1>' + btn(I('plus', 'sm') + 'Add expense', 'exp-new') + '</div>' + (ex.length ? '<div class="grid exgrid">' + exList + exDet + '</div>' : '<div class="card"><p class="muted" style="margin:0">No expenses yet. Add costs other than team fees, such as printing or a photoshoot. They are counted in the project P&amp;L.</p></div>') + '</section>';
   return '<div class="stack acctpg" style="gap:34px"><div class="stack" style="gap:14px">' + head + '</div>' + sec1 + sec2 + sec3 + sec4 + '</div>';
 }
+/* "Paid by" on an expense: the business, or a team member who paid it themselves (then it is theirs to claim back in Fees & payouts).
+   Values: b:<business>, m:<member id>, x:<older free text that matches nobody> */
+const BIZ_PAYERS = ['Gioia', 'The Ladies Cue', 'The Babies Cue'];
+function payerPick(e) {
+  if (!e) return { v: 'b:Gioia' };
+  if (e.payer) return { v: 'm:' + e.payer };
+  const t = String(e.paidBy || '').trim(), lo = t.toLowerCase();
+  if (!t) return { v: 'b:Gioia' };
+  const b = BIZ_PAYERS.find(z => z.toLowerCase() === lo); if (b) return { v: 'b:' + b };
+  const hit = S.team.filter(m => m.name.toLowerCase() === lo), first = S.team.filter(m => m.name.split(/\s+/)[0].toLowerCase() === lo), one = hit.length === 1 ? hit : first.length === 1 && !hit.length ? first : [];
+  if (one.length) return { v: 'm:' + one[0].id, matched: t, m: one[0] };
+  return { v: 'x:' + t };
+}
+// where an expense's claim stands: waiting to be claimed, on an invoice, or paid back
+function claimInfo(e) {
+  const f = e && e.claim && S.fees.find(z => z.id === e.claim); if (!f) return null;
+  const m = member(f.member), first = m ? m.name.split(' ')[0] : 'They', b = (S.bills || []).find(z => ['submitted', 'approved', 'queried'].includes(z.status) && z.lines.some(l => l.feeId === f.id));
+  const po = (S.payouts || []).filter(p => p.lines.some(l => l.feeId === f.id)).sort((a, z) => z.date.localeCompare(a.date))[0];
+  if ((f.paid || 0) >= f.amount) return { locked: true, pill: '<span class="pill ok">' + I('tick', 'sm') + 'Paid back</span>', text: 'Paid back to ' + (m ? m.name : 'them') + (po ? ' on ' + dshort(po.date) + ' ' + po.date.slice(0, 4) + (po.invoiceNo ? ' (invoice ' + po.invoiceNo + ')' : '') : '') + '.' };
+  if (b) return { locked: true, pill: '<span class="pill info">On invoice ' + esc(b.no) + '</span>', text: first + ' has claimed it on invoice ' + b.no + '. It is marked paid back when you pay that invoice.' };
+  return { locked: (f.paid || 0) > 0, pill: '<span class="pill gold">' + I('hourglass', 'sm') + 'To claim</span>', text: 'Shows in ' + first + '\'s Fees & payouts, ready to add to an invoice.' };
+}
+function payerField(M, e) {
+  const pk = payerPick(e), cur = fv(M, 'ex-by', pk.v), ci = claimInfo(e), opt = (v, l) => '<option value="' + esc(v) + '"' + (cur === v ? ' selected' : '') + '>' + esc(l) + '</option>';
+  const team = S.team.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const sel = '<div class="field"><label for="ex-by">Paid by</label><select id="ex-by"' + (ci && ci.locked ? ' disabled' : '') + '><optgroup label="The business">' + BIZ_PAYERS.map(b => opt('b:' + b, b)).join('') + '</optgroup><optgroup label="A team member (to claim back)">' + team.map(m => opt('m:' + m.id, m.name)).join('') + '</optgroup>' + (pk.v.startsWith('x:') ? '<optgroup label="As entered before">' + opt(pk.v, pk.v.slice(2)) + '</optgroup>' : '') + '</select></div>';
+  const note = ci ? '<p class="small muted" style="margin:-6px 0 0">' + ci.pill + ' ' + esc(ci.text) + (ci.locked ? ' Paid by can no longer change.' : '') + '</p>'
+    : pk.matched && cur === pk.v ? '<p class="small muted" style="margin:-6px 0 0">"' + esc(pk.matched) + '" is now linked to ' + esc(pk.m.name) + '. Save to put it in ' + esc(pk.m.name.split(' ')[0]) + '\'s Fees & payouts as a claim.</p>'
+    : '<p class="small muted" style="margin:-6px 0 0">If a team member paid it themselves, choose them: it shows in their Fees & payouts to claim back on their invoice.</p>';
+  return { sel, note };
+}
+const payerVal = () => { const el = document.getElementById('ex-by'), v = el ? el.value : 'b:Gioia'; return v.startsWith('m:') ? { payer: v.slice(2), paidBy: '' } : { payer: '', paidBy: v.replace(/^[bx]:/, '') }; };
 function expModal(M) {
   if (M.biz) return fundExpModal(M);
   const c = cAll().find(x => x.id === M.cid), e = M.biz ? (S.bizexp || []).find(x => x.id === M.id) || null : M.id && c ? (c.expenses || []).find(x => x.id === M.id) : null, v = (k, d) => esc(e ? e[k] : d || '');
   const cats = ['Marketing & creative', 'Printing', 'Advertising spend', 'Software & tools', 'Transport', 'Other'];
   return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:520px"><div class="row between"><h2>' + (e ? 'Edit expense' : M.biz ? 'Add a business expense' : 'Add an expense') + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
     (M.pick ? '<div class="field"><label for="ex-cid">Project <span class="req">*</span></label><select id="ex-cid">' + S.clients.map(x => '<option value="' + x.id + '">' + esc(x.company + ' · ' + pname(x)) + '</option>').join('') + '<option value="_biz">General business expense (no client)</option></select></div>' : '') + field('ex-name', 'What it was for', e ? e.name : '', 'text', true) + '<div class="meta"><div class="field"><label for="ex-amt">Amount (S$) <span class="req">*</span></label><input id="ex-amt" type="number" min="0" step="0.01" value="' + v('amount') + '"></div><div class="field"><label for="ex-date">Date <span class="req">*</span></label><input id="ex-date" type="date" value="' + v('date', new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)) + '"></div></div>' +
-    '<div class="meta"><div class="field"><label for="ex-cat">Category</label><select id="ex-cat">' + cats.map(x => '<option' + ((e ? e.category : cats[0]) === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>' + field('ex-by', 'Paid by', e ? e.paidBy : 'Gioia') + '</div>' +
+    '<div class="meta"><div class="field"><label for="ex-cat">Category</label><select id="ex-cat">' + cats.map(x => '<option' + ((e ? e.category : cats[0]) === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>' + payerField(M, e).sel + '</div>' + payerField(M, e).note +
     (M.biz ? '' : '<div class="field"><span class="lab">Receipt</span>' + (e && e.file && !M.drop ? '<div class="row between"><span class="small">' + I('doc', 'sm') + esc(e.fileName || 'Receipt') + '</span><button class="link small" data-a="exp-dropfile">Remove</button></div>' : '<input type="file" id="ex-file" accept="image/*,application/pdf">') + '</div>') + field('ex-note', 'Note (optional)', e ? e.note : '') +
     '<div class="row">' + btn('Save expense', 'exp-save') + (e ? btn('Delete', M.biz ? 'bexp-del' : 'exp-del', { id: e.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
 }
@@ -1168,7 +1202,7 @@ function fundExpModal(M) {
   return '<div class="modal" data-a="close-bg-modal"><div class="sheet fsheet" style="max-width:520px"><div class="row between"><h2>' + (e ? 'Edit expense' : 'Add expense') + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
     fSel('ex-fund', 'Account', FUNDS, fv(M, 'ex-fund', e ? e.fund || 'gioia' : S.fAcct || 'gioia'), true) + fIn('ex-name', 'Description', fv(M, 'ex-name', e ? e.name : ''), 'text', true, ' placeholder="e.g. Year-end dinner"') +
     '<div class="meta">' + fIn('ex-amt', 'Amount (S$)', fv(M, 'ex-amt', e ? e.amount : ''), 'number', true, ' min="0" step="0.01"') + fSel('ex-cat', 'Category', catOpts, cur) + '</div>' +
-    '<div class="meta">' + fIn('ex-date', 'Date', fv(M, 'ex-date', e ? e.date : today), 'date', true) + fIn('ex-by', 'Paid by', fv(M, 'ex-by', e ? e.paidBy : 'Gioia')) + '</div>' + fIn('ex-note', 'Notes (optional)', fv(M, 'ex-note', e ? e.note : ''), 'area') + attBox(M) +
+    '<div class="meta">' + fIn('ex-date', 'Date', fv(M, 'ex-date', e ? e.date : today), 'date', true) + payerField(M, e).sel + '</div>' + payerField(M, e).note + fIn('ex-note', 'Notes (optional)', fv(M, 'ex-note', e ? e.note : ''), 'area') + attBox(M) +
     '<div class="row">' + btn(e ? 'Save changes' : 'Add expense', 'exp-save') + (e ? btn('Delete', 'bexp-del', { id: e.id }, 'quiet') : '') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div></div>';
 }
 function fundViewModal(M) {
@@ -1178,7 +1212,7 @@ function fundViewModal(M) {
   const effects = r.kind === 'xfer' ? d('From', esc(fName(r.acct)) + ' <span class="num fout">−' + sm(r.amount) + '</span>') + d('To', esc(fName(r.to)) + ' <span class="num fin">+' + sm(r.amount) + '</span>') : d('Account', esc(fName(r.acct)));
   return '<div class="modal" data-a="close-bg-modal"><div class="sheet fsheet" style="max-width:520px"><div class="row between"><h2>' + title + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:12px">' +
     '<div><div class="fview-amt ' + (r.kind === 'in' ? 'fin' : r.kind === 'exp' ? 'fout' : '') + '">' + sm(r.amount) + '</div><div>' + esc(r.desc || title) + '</div></div>' +
-    '<div class="card" style="padding:4px 16px">' + effects + d('Date', esc(dlong(r.date))) + (r.category ? d('Category', esc(r.category)) : '') + (r.kind === 'exp' && r.src.paidBy ? d('Paid by', esc(r.src.paidBy)) : '') + (r.note ? d('Notes', esc(r.note)) : '') + d('Recorded', esc((r.src.by || '') + (r.src.at ? ', ' + dshort(String(r.src.at).slice(0, 10)) : '')) + (r.src.edBy ? '<br><span class="small muted">Edited by ' + esc(r.src.edBy) + '</span>' : '')) + '</div>' +
+    '<div class="card" style="padding:4px 16px">' + effects + d('Date', esc(dlong(r.date))) + (r.category ? d('Category', esc(r.category)) : '') + (r.kind === 'exp' && r.src.paidBy ? d('Paid by', esc(r.src.paidBy) + (claimInfo(r.src) ? '<br>' + claimInfo(r.src).pill + ' <span class="small muted">' + esc(claimInfo(r.src).text) + '</span>' : '')) : '') + (r.note ? d('Notes', esc(r.note)) : '') + d('Recorded', esc((r.src.by || '') + (r.src.at ? ', ' + dshort(String(r.src.at).slice(0, 10)) : '')) + (r.src.edBy ? '<br><span class="small muted">Edited by ' + esc(r.src.edBy) + '</span>' : '')) + '</div>' +
     (r.kind === 'xfer' ? '' : !fCounts(r.acct, r.date) ? '<p class="small muted" style="margin:0">Dated before ' + esc(fName(r.acct)) + '\'s opening balance, so it is already part of that balance and not counted again.</p>' : '') +
     '<div class="stack" style="gap:8px"><h3 class="fath">Attachments</h3>' + (r.files.length ? r.files.map(f => '<div class="fatrow">' + I(fileIco(f), 'sm') + '<span class="fatname">' + esc(f.name) + '</span><a class="link small" href="/api/fund-file/' + encodeURIComponent(f.id) + '" target="_blank" rel="noopener">View</a><a class="link small" href="/api/fund-file/' + encodeURIComponent(f.id) + '?dl=1">Download</a></div>').join('') : '<p class="small muted" style="margin:0">None yet. Edit to add a receipt or confirmation.</p>') + '</div>' +
     (r.inv ? '<p class="small muted" style="margin:0">Recorded from the payment on invoice ' + esc(r.inv.no) + '. To change it, change the payment in Accounts → Invoices.</p><div class="row">' + btn('Close', 'close-modal', {}, 'quiet') + '</div>' : '<div class="row">' + btn(I('edit', 'sm') + 'Edit', 'f-edit', { kind: r.kind, id: r.id }) + btn('Close', 'close-modal', {}, 'quiet') + '</div>') + '</div></div></div>';
@@ -1967,6 +2001,7 @@ const HELP = {
     ['Fees and getting paid', [
       ['When is a fee earned?', 'A per-task fee is earned when that task or step is marked done. A monthly sum is earned per completed task, when all your tasks that month are done, or when the client pays that month\'s invoice, as noted on each fee.'],
       ['How do I bill Gioia?', '1. On Fees & payouts, add your payment details (bank account and PayNow). 2. When fees are ready to bill, click Create invoice and tick the fees to include. 3. Preview the invoice and Send to Gioia, or upload your own invoice instead. You can bill at the end of each month or any time.'],
+      ['How do I claim back an expense I paid?', 'Send Gioia the receipt. Once an admin records the expense with you as Paid by, it shows under Your fees in Fees & payouts as an Expense claim. Tick it in Create invoice, on its own or with your fees, and it is marked paid back when Gioia pays that invoice.'],
       ['Can I use my own invoice?', 'Yes. When you create the invoice, choose Upload my own invoice and attach a PDF or photo. Use the same invoice number and total as in the form.'],
       ['How do I know I have been paid?', 'You get an email when your invoice is marked paid, and the payment is listed under Payments to you.']
     ]]
@@ -2089,7 +2124,7 @@ function billDoc(b) {
   return '<div class="scroll"><div class="doc billdoc"><div class="row between" style="align-items:flex-start"><div><div class="co" style="text-align:left;margin:0">' + esc(fr.company || fr.name) + '</div>' + (fr.company ? '<div>' + esc(fr.name) + '</div>' : '') + (fr.address ? '<div class="small">' + esc(fr.address).replace(/\n/g, '<br>') + '</div>' : '') + (fr.email ? '<div class="small">' + esc(fr.email) + '</div>' : '') + '</div><div class="right"><div class="lab2" style="font-size:20px;letter-spacing:.2em">INVOICE</div><span class="lab2">Invoice no:</span> <b>' + esc(b.no) + '</b><br><span class="lab2">Date:</span> ' + esc(dFmt(b.date)) + (billPeriod(b) ? '<br><span class="lab2">Period:</span> ' + esc(billPeriod(b)) : '') + '</div></div>' +
     '<div style="margin:18px 0 6px"><div class="lab2">Bill to:</div>' + esc(B.company || 'GIOIA PRIVATE LIMITED') + '<br>' + esc(B.address || '').replace(/\n/g, '<br>') + '</div>' +
     // lines grouped by client and project; each shows what the fee is for, and the fee's note when there is one
-    (() => { const fee = l => S.fees.find(f => f.id === l.feeId), grp = {}; b.lines.forEach(l => { const f = fee(l), w = f ? feeWhere(f) : null, k = l.client !== undefined ? l.client + ' · ' + l.project : w && w.c ? w.c.company + ' · ' + pname(w.c) : ''; (grp[k] = grp[k] || []).push(Object.assign({ itemT: l.item || (w ? w.label + (f.kind === 'month' && f.m && w.c ? ' · ' + mName(w.c, f.m) : f.kind === 'task' && w.t && w.t.m && w.c ? ' · ' + mName(w.c, w.t.m) : '') : l.label), noteT: l.note !== undefined ? l.note : f ? f.note || '' : '' }, l)); });
+    (() => { const fee = l => S.fees.find(f => f.id === l.feeId), grp = {}; b.lines.forEach(l => { const f = fee(l), w = f ? feeWhere(f) : null, k = l.client !== undefined ? [l.client, l.project].filter(Boolean).join(' · ') : w && w.c ? w.c.company + ' · ' + pname(w.c) : ''; (grp[k] = grp[k] || []).push(Object.assign({ itemT: l.item || (w ? w.label + (f.kind === 'month' && f.m && w.c ? ' · ' + mName(w.c, f.m) : f.kind === 'task' && w.t && w.t.m && w.c ? ' · ' + mName(w.c, w.t.m) : '') : l.label), noteT: l.note !== undefined ? l.note : f ? f.note || '' : '' }, l)); });
       return '<table class="bltbl"><thead><tr><th>Description</th><th class="right">Amount</th></tr></thead><tbody>' + Object.keys(grp).map(k => (k ? '<tr class="blgrp"><td colspan="2">' + esc(k) + '</td></tr>' : '') + grp[k].map(l => '<tr><td><b>' + esc(l.itemT || 'Fee') + '</b>' + (l.noteT ? '<div class="blnote">' + esc(l.noteT) + '</div>' : '') + '</td><td class="right num">' + money(l.amount) + '</td></tr>').join('')).join('') + '</tbody></table>'; })() +
     '<div class="dbar"><span>Total due</span><span>' + money(b.total) + '</span></div>' + (b.status === 'paid' && b.paidOn ? paidStamp(b.paidOn, ((S.payouts || []).find(z => z.id === b.payoutId) || {}).note) : '') + (b.note ? '<div class="dnote2"><b>Note</b><br>' + esc(b.note).replace(/\n/g, '<br>') + '</div>' : '') +
     (pay.length ? '<div class="paybox"><div><div class="lab2" style="text-decoration:underline;margin-bottom:6px">Payment details</div><table class="paytbl">' + pay.map(([l, v]) => '<tr><td>' + l + ':</td><td><b>' + esc(v) + '</b></td></tr>').join('') + '</table></div></div>' : '') + '</div></div>';
@@ -2108,7 +2143,7 @@ function wsFeesPanel(c, s, m) {
   if (S.role === 'client') return '';
   const tids = wsTasks(c, s.id, m).map(t => t.id), mine = f => isAdmin() || f.member === S.me;
   const list = S.fees.filter(f => f.cid === c.id && mine(f) && ((f.kind === 'month' && f.svc === s.id && (s.billing !== 'monthly' || s.adhoc || f.m === m)) || (f.kind === 'task' && tids.includes(f.taskId))));
-  const row = f => { const mm = member(f.member), w = feeWhere(f); return '<button class="feerow" data-a="' + (isAdmin() ? 'fee-edit' : 'fee-view') + '" data-id="' + f.id + '">' + avatar(f.member) + '<span style="flex:1;text-align:left">' + esc(mm ? mm.name : 'Removed') + '<br><span class="small muted">' + esc(f.kind === 'task' ? w.label + (w.step ? ' · ' + w.step : '') : (f.reimb ? 'Card claim' : KIND[f.kind]) + (f.rule === 'all' ? ', all tasks' : ', per task')) + '</span></span><b class="num">' + sm(f.amount) + '</b>' + feePill(f) + '</button>'; };
+  const row = f => { const mm = member(f.member), w = feeWhere(f); return '<button class="feerow" data-a="' + (isAdmin() ? 'fee-edit' : 'fee-view') + '" data-id="' + f.id + '">' + avatar(f.member) + '<span style="flex:1;text-align:left">' + esc(mm ? mm.name : 'Removed') + '<br><span class="small muted">' + esc(f.kind === 'task' ? w.label + (w.step ? ' · ' + w.step : '') : (f.reimb ? (f.exp ? 'Expense claim' : 'Card claim') : KIND[f.kind]) + (f.rule === 'all' ? ', all tasks' : ', per task')) + '</span></span><b class="num">' + sm(f.amount) + '</b>' + feePill(f) + '</button>'; };
   if (!isAdmin()) return list.length ? '<aside class="card stack"><h2 class="row" style="gap:8px">' + I('coins') + 'Your fees here</h2>' + list.map(row).join('') + '</aside>' : '';
   return '<aside class="card stack"><div class="row between"><h2 class="row" style="gap:8px">' + I('coins') + 'Team fees</h2><span class="small muted">Admins only</span></div>' + (list.map(row).join('') || '<p class="small muted" style="margin:0">No fees assigned' + (s.billing === 'monthly' && !s.adhoc ? ' for ' + mName(c, m) : '') + '.</p>') + btn(I('plus', 'sm') + 'Assign a fee', 'fee-new', { cid: c.id, svc: freeWs(s) ? '' : s.id, m: m || 1, kind: freeWs(s) ? 'task' : 'month' }, 'ghost block') + '</aside>';
 }
@@ -4249,7 +4284,7 @@ const ACT = {
   async 'exp-del'(d) { const r = await api('exp-del', { id: d.id }, { msg: 'Expense removed.' }); if (r) { S.modal = null; S.expSel = ''; } },
   async 'exp-save'() {
     const M = S.modal; if (M.pick) M.cid = val('ex-cid'); if (M.cid === '_biz') { M.biz = true; M.cid = ''; }
-    if (M.biz) { if (M.up) { toast('Wait for the upload to finish.'); return; } fSync(); const r = await api('bexp-save', { id: M.id || '', fund: val('ex-fund') || 'gioia', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), paidBy: val('ex-by'), note: val('ex-note'), files: M.files || [] }, { msg: M.id ? 'Expense saved.' : 'Expense added.' }); if (r) S.modal = null; return; } const fi = document.getElementById('ex-file'), f = fi && fi.files[0], p = { id: M.id || '', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), paidBy: val('ex-by'), note: val('ex-note'), dropFile: !!M.drop };
+    if (M.biz) { if (M.up) { toast('Wait for the upload to finish.'); return; } fSync(); const r = await api('bexp-save', { id: M.id || '', fund: val('ex-fund') || 'gioia', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), ...payerVal(), note: val('ex-note'), files: M.files || [] }, { msg: M.id ? 'Expense saved.' : 'Expense added.' }); if (r) S.modal = null; return; } const fi = document.getElementById('ex-file'), f = fi && fi.files[0], p = { id: M.id || '', name: val('ex-name'), amount: val('ex-amt'), date: val('ex-date'), category: val('ex-cat'), ...payerVal(), note: val('ex-note'), dropFile: !!M.drop };
     if (f) { if (f.size > 25 * 1024 * 1024) { toast('That receipt is over 25 MB.'); return; } try { const r = await fetch('/api/receipt-upload?cid=' + encodeURIComponent(M.cid) + '&name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f }), j = await r.json(); if (j.error) { toast(j.error); return; } p.file = j.fileId; p.fileName = f.name; } catch (er) { toast('The receipt did not upload. Check your connection and try again.'); return; } }
     const r = await api('exp-save', p, { msg: M.id ? 'Expense saved.' : 'Expense added.', cid: M.cid }); if (r) { S.modal = null; if (!M.id) { const c = cAll().find(x => x.id === M.cid), last = c && (c.expenses || []).slice(-1)[0]; if (last) S.expSel = last.id; } }
   },
@@ -4534,12 +4569,14 @@ const ACT = {
   },
   'payqr-del'() { S.payQr = ''; toast('QR code removed. Click Save payment details to keep this.'); },
   'fee-new'(d) { if (S.modal && S.modal.kind === 'vc') S.modal = null; const c = cAll().find(x => x.id === (d.cid || S.cid)) || S.clients[0]; if (!c) { toast('Add a client first.'); return; } S.drawer = { kind: 'fee', draft: { isNew: true, id: '', kind: d.kind || 'month', member: d.member || '', cid: c.id, svc: d.svc || '', m: +d.m || 1, taskId: d.task || '', stage: d.stage !== undefined ? d.stage : '', rule: 'prorata', amount: '', note: '', repeat: false, type: 'fixed', pct: '', item: '', paid: 0 } }; },
-  'fee-edit'(d) { if (S.modal && S.modal.kind === 'vc') S.modal = null; const f = S.fees.find(x => x.id === d.id); S.drawer = { kind: 'fee', draft: Object.assign({ type: f.pct ? 'pct' : 'fixed' }, clone(f), { stage: f.stage === null || f.stage === undefined ? '' : f.stage }) }; },
+  'fee-edit'(d) { if (S.modal && S.modal.kind === 'vc') S.modal = null; const f = S.fees.find(x => x.id === d.id);
+    if (f && f.exp) { const c = f.cid && cAll().find(x => x.id === f.cid); if (f.cid && !(c && (c.expenses || []).some(z => z.id === f.xid))) { toast('The expense for this claim is no longer there.'); return 'skip'; } S.modal = f.cid ? { kind: 'exp', cid: f.cid, id: f.xid } : { kind: 'exp', biz: true, id: f.xid }; return; } S.drawer = { kind: 'fee', draft: Object.assign({ type: f.pct ? 'pct' : 'fixed' }, clone(f), { stage: f.stage === null || f.stage === undefined ? '' : f.stage }) }; },
   'fee-type'(d) { syncFee(); S.drawer.draft.type = d.t; },
   'fee-kind'(d) { syncFee(); S.drawer.draft.kind = d.k; },
   'fee-rule'(d) { syncFee(); S.drawer.draft.rule = d.r; },
   'fee-view'(d) { // open the work the fee is for: the task, the deliverable's month, or the project
     const f = S.fees.find(x => x.id === d.id), c = f && cAll().find(x => x.id === f.cid);
+    if (f && f.exp) { toast('An expense you paid. Tick it in Create invoice to claim it back.'); return 'skip'; }
     if (!c) { toast('That project is no longer available to you.'); return 'skip'; }
     if (f.kind === 'task' && c.tasks.some(t => t.id === f.taskId)) return ACT.task({ id: f.taskId, cid: c.id });
     if ((f.kind === 'month' || !f.kind) && f.svc) return ACT['open-ws']({ cid: c.id, id: f.svc, m: f.m || 1 });
