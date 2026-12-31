@@ -2453,7 +2453,7 @@ const komCfg = c => { const k = Object.assign({ intro: '', insDays: 7, limit: 0,
 const kBrands = c => (c && c.komBrands) || [];
 // a visit offered to either brand has svc '' and either: true; evS(e) gives '*' for it
 // each brand of a KOM campaign gets its own colour on the calendar
-const BRAND_COL = ['#2f7a6b', '#8a4f9e', '#c0662d', '#2f5f9e'];
+const BRAND_COL = ['#c25a78', '#2f8a7b', '#b07a1a', '#2f5f9e']; // same colours as the brand cards on the KOM pages (bc0 pink, bc1 blue-green, bc2 amber)
 const brandIdx = (c, e) => !e || !komOn(c) || kBrands(c).length < 2 ? -1 : e.either ? -2 : Math.max(0, kBrands(c).findIndex(b => b.id === e.svc));
 const evS = e => e && e.either ? '*' : (e && e.svc) || '';
 const brandOf = (c, svc) => { if (svc === '*') return kBrands(c).map(b => brandOf(c, b.id)).join(' or '); const b = kBrands(c).find(z => z.id === svc) || kBrands(c)[0]; return b ? b.name.replace(/\s*KOMs?\s*Campaigns?.*$/i, '').trim() || b.name : c.company; };
