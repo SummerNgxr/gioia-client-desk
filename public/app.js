@@ -1217,6 +1217,13 @@ function fundViewModal(M) {
     '<div class="stack" style="gap:8px"><h3 class="fath">Attachments</h3>' + (r.files.length ? r.files.map(f => '<div class="fatrow">' + I(fileIco(f), 'sm') + '<span class="fatname">' + esc(f.name) + '</span><a class="link small" href="/api/fund-file/' + encodeURIComponent(f.id) + '" target="_blank" rel="noopener">View</a><a class="link small" href="/api/fund-file/' + encodeURIComponent(f.id) + '?dl=1">Download</a></div>').join('') : '<p class="small muted" style="margin:0">None yet. Edit to add a receipt or confirmation.</p>') + '</div>' +
     (r.inv ? '<p class="small muted" style="margin:0">Recorded from the payment on invoice ' + esc(r.inv.no) + '. To change it, change the payment in Accounts → Invoices.</p><div class="row">' + btn('Close', 'close-modal', {}, 'quiet') + '</div>' : '<div class="row">' + btn(I('edit', 'sm') + 'Edit', 'f-edit', { kind: r.kind, id: r.id }) + btn('Close', 'close-modal', {}, 'quiet') + '</div>') + '</div></div></div>';
 }
+function mgrPickModal(M) {
+  const c = S.clients.find(z => z.id === M.cid) || {}, e = (c.events || []).find(z => z.id === M.id) || {};
+  return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:460px"><div class="row between"><h2>On-site manager</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
+    '<p class="small muted" style="margin:0">' + esc(e.kom || '') + ' · ' + vwhen(e) + (e.outlet ? ' · ' + esc(e.outlet) : '') + '. Choose the team member who is free. Confirming sends the calendar invite to the KOM, this manager, the client and projects@gioia.asia.</p>' +
+    '<label class="field"><span>Team member</span><select id="mp-who"><option value="">Choose…</option>' + teamOpts(e.manager || '', false, 'team') + '</select></label>' +
+    '<div class="row" style="justify-content:flex-end;gap:8px">' + btn('Cancel', 'close-modal', {}, 'quiet') + btn(I('tick', 'sm') + 'Confirm and send invite', 'mgr-save', {}) + '</div></div></div></div>';
+}
 function fundOpenModal(M) {
   const o = fOpen(M.k) || {};
   return '<div class="modal" data-a="close-bg-modal"><div class="sheet" style="max-width:460px"><div class="row between"><h2>Opening balance · ' + esc(fName(M.k)) + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div><div class="stack" style="gap:14px">' +
@@ -1768,6 +1775,7 @@ Add team members on the Team page with their Google email; they get a welcome em
   5. **3-day reminder** and **Reminder for tomorrow** appear on those days.
   6. On the day: **Reel deadline reminder** and **Session report**. Saving the report marks the visit done.
   7. Two days later: **Check reel status**, where you note when she expects to send the draft.
+- **Calendar invite:** after the client confirms a time, the visit moves to **Confirm which team member is the on-site manager** (status "Outlet confirmed · on-site manager to confirm"). Check who is free, tap **Confirm on-site manager**, pick them, and the portal emails a calendar invite to the KOM (her email in the KOM directory), the on-site manager (filming visits), the client (the people who look after that brand) and projects@gioia.asia. They tap Yes and it sits in their calendar. **Send calendar invite** on the visit sends it again if someone missed it (for example a KOM whose email was added later). Change the date, time, outlet, treatment or manager and everyone gets the updated invite; cancel or remove the visit and it comes off their calendars.
 - **Onsite manager reminders:** the onsite manager gets an email and a notification 3 days before, 1 day before, on the day, and 2 days after the visit.
 - **Welcome message:** the first Check availability to a KOM tells her she has been selected, with About the campaign (Campaign rules) and the media brief, and asks for her times. Later visits get the short version.
 - **The KOM journey:** open a KOM to see one card per brand (SkinLab, TrichoLab) with where it stands and what needs attention; click a card to show that brand's journey below. Each journey starts with **Needs attention** (who · what), then **Appointments** and **Content**, each in its own panel: click the panel's title to fold or unfold it (the title shows a short summary and how many things need attention). Both start folded. Every appointment and every content item has its own steps, with the person for each, ticked off as the work happens: entering her times, the client confirming, Send confirmation and the session report tick the appointment steps; the draft, the client's review and the post link tick the reel's. Done appointments stay folded; the ones where you have the current step open by themselves. **Change date, outlet or status** keeps the old date and outlet under History. **Edit steps** changes the steps of one appointment or item; **Steps and people** (KOMs tab) sets the starting steps and people for the whole campaign. **+ Content** adds any other deliverable (a TikTok video, a review). When the team does a client's step for them, it shows "Recorded by … for …".
@@ -1778,7 +1786,7 @@ Add team members on the Team page with their Google email; they get a welcome em
 - **Insights:** after she posts, **Ask for her insights** sends a WhatsApp asking for a screenshot of the post's insights. The onsite manager is reminded on the day set in Campaign rules (7 days after posting). Add the screenshot link and the client sees it on the reel.
 - **Paid KOMs:** set her fee on the visit (**KOM fee**, admins only), or with the KOM fee button on her card. When she posts, her fee goes into Fees & payouts under her name, ready to pay.
 - **Steps and people:** on the KOMs tab, **Steps and people** (admins) sets the starting steps for every appointment and every content item, and who does each one. "Complete the visit" left on "On-site manager" goes to each visit's manager. **Preview what would change** lists every unfinished step whose person would change before you save; steps already done keep who did them, and appointments or reels with their own steps (Edit steps) keep them. Each person's current steps show on their My tasks, and the reminder emails go to them.
-- **Statuses of a booked visit:** "Outlet confirmed · KOM not told yet" means the client picked the slot but the KOM (and on-site manager) still need the confirmation; "Booked · KOM and manager informed" means Send confirmation has gone out. Visits confirmed before the journey started show "Arranged before the new journey".
+- **Statuses of a booked visit:** "Outlet confirmed · KOM not told yet" means the client picked the slot but the KOM (and on-site manager) still need the confirmation; "Booked · KOM and manager informed" means Send confirmation (WhatsApp) or the calendar invite has gone out. A visit whose date has passed counts as informed, so it no longer shows Send calendar invite. Visits confirmed before the journey started show "Arranged before the new journey".
 - **When a step is skipped:** if a later step is done first (for example a draft arrives before "Share the brief" was ticked), the earlier one shows as done "when the draft arrived", or as Skipped for a step you added, with Mark done if you still want to tick it.
 - **The team's KOM visits:** on-site managers see their visit to-dos (confirmations, reminders, reel checks) at the top of My tasks. On your My tasks, choose **Everyone** to see all of them with each manager's name, or filter the Assignee to one person (for example Aziel) to see exactly what she sees.
 - **A KOM with her own profile** (Team → Details → Also a KOM) also sees her own reel on My tasks: "Make the changes to your reel (round N)" with the client's note, as soon as the client asks for changes, and "Reel approved · post it" once approved. Receiving the revised draft stays with the person on that step.
@@ -2049,6 +2057,7 @@ const HELP = {
       ['How do the leads from a client\'s ads get into the portal?', 'On their Reports page, an admin clicks Link leads sheet, shares the leads Google Sheet (Viewer) with the account shown there and pastes the link. The portal reads it every 5 minutes; the client and admins see the list, the team does not.'],
       ['How many visits does each KOM get?', 'Each brand sets it in Campaign rules (Visits per KOM), with a tick for "On-site manager on her first visit only". Her card shows how many she has used. Past the package, only an admin can book an extra visit, after a warning.'],
       ['Some KOMs only do one brand. How do I show that?', 'On her card, open the KOM fee button for the brand she is not doing and tick "She is not doing a reel for …". Set how many reels each brand includes in Campaign rules, so Reels posted shows, for example, 6 of 26.'],
+      ['Can the KOM get a calendar invite?', 'Yes. After the client confirms a time, confirm which team member is the on-site manager; the invite then goes to the KOM, the on-site manager, the client and projects@gioia.asia, and updates itself if the visit changes or is cancelled. The KOM needs an email in the KOM directory; Send calendar invite on the visit sends it again.'],
       ['How are on-site managers paid for KOM visits?', 'On each visit, choose the on-site manager and enter the on-site manager fee. When the visit is marked done, the fee goes into Fees & payouts under that person. Each visit pays its own fee, so two treatments on the same day pay two fees.'],
       ['How do I stop working with a KOM?', 'In KOMs, open her and use Blacklist her, with the reason. She stays in the directory with a red Blacklisted tag but can no longer be added to a shortlist. Only admins see the blacklist.'],
       ['Who does each step of a KOM visit or reel?', 'KOMs tab → Steps and people sets the starting steps and the person for each. To change one appointment or reel only, open it and use Edit steps. Each person sees their current steps on My tasks and in Needs attention.'],
@@ -2644,8 +2653,10 @@ function visitSteps(c, e) {
   else if (e.status === 'proposed') b.push('<span class="small muted">Waiting for the client to pick one</span>', btn('Confirm for the client', 'ev-confirm', id, 'quiet sm'));
   else if (e.status === 'counter') { const sib = e.gid ? (c.events || []).filter(z => z.gid === e.gid && z.status === 'counter').sort((a, z) => (a.date + a.time).localeCompare(z.date + z.time)) : [e];
     b.push(waBtn(sib.length > 1 ? 'Ask her about these times' : 'Ask her about this time', 'kv-wa', Object.assign({ step: 'check' }, id)) + done('check'), ...sib.map(z => btn(I('tick', 'sm') + (sib.length > 1 ? 'She can make ' + dshort(z.date) + (z.time ? ', ' + hm(z.time) : '') : 'She can make it'), 'ev-confirm', { id: z.id, cid: c.id }, 'sm')), btn('Offer other times', 'ev-open', id, 'quiet sm')); }
+  else if (e.status === 'confirmed' && e.mgrAsk && e.film !== false) b.push(btn(I('user', 'sm') + 'Confirm on-site manager', 'kv-mgr', id, 'sm'), '<span class="small muted">The calendar invite goes out once you confirm who is free</span>');
   else if (e.status === 'confirmed') {
     b.push(waBtn(s.conf ? 'Confirmation sent' : 'Send confirmation', 'kv-wa', Object.assign({ step: 'conf' }, id)) + done('conf'));
+    if (e.date && e.time && (d === null || d >= 0)) { const iv = e.invite && !e.invite.cancelled; b.push(btn(I('cal', 'sm') + (iv ? 'Invite sent' : 'Send calendar invite'), 'kv-invite', id, iv ? 'quiet sm' : 'ghost sm') + (iv ? '<span class="small ok">' + I('tick', 'sm') + '</span>' : '')); }
     if (d !== null && d <= 3 && d >= 2) b.push(waBtn('3-day reminder', 'kv-wa', Object.assign({ step: 'd3' }, id)) + done('d3'));
     if (d === 1) b.push(waBtn('Reminder for tomorrow', 'kv-wa', Object.assign({ step: 'd1' }, id)) + done('d1'));
     if (d !== null && d <= 0) b.push(...(e.film !== false ? [waBtn('Reel deadline reminder', 'kv-wa', Object.assign({ step: 'day' }, id)) + done('day')] : []), btn(I('clipboard', 'sm') + 'Session report', 'kv-report', id, 'sm'));
@@ -2712,7 +2723,7 @@ function reelBlock(c, kid, svc, opts) {
   return h + (opts === 'noacts' ? '' : a) + '</div>';
 }
 // ===== The KOM journey: per brand, a "needs attention" list, then each appointment and each content item with its own steps =====
-const KTPLD = { visit: [['times', 'Collect available dates and times from the KOM'], ['mgr', 'Check the on-site manager\'s availability'], ['outlet', 'Confirm the appointment with the outlet', 'client'], ['inform', 'Inform the KOM and on-site manager'], ['visit', 'Complete the visit']], content: [['brief', 'Share the brief with the KOM'], ['draft', 'Receive the draft from the KOM'], ['review', 'Review the draft: approve or ask for changes', 'client'], ['post', 'KOM posts the reel'], ['saved', 'Save the published link and insights']] };
+const KTPLD = { visit: [['times', 'Collect available dates and times from the KOM'], ['outlet', 'Confirm the appointment with the outlet', 'client'], ['mgr', 'Confirm which team member is the on-site manager'], ['inform', 'Inform the KOM and on-site manager'], ['visit', 'Complete the visit']], content: [['brief', 'Share the brief with the KOM'], ['draft', 'Receive the draft from the KOM'], ['review', 'Review the draft: approve or ask for changes', 'client'], ['post', 'KOM posts the reel'], ['saved', 'Save the published link and insights']] };
 const KROLE = { times: 'arrange', mgr: 'arrange', inform: 'remind', visit: 'visit', brief: 'reel', draft: 'reel', post: 'reel', saved: 'ins' };
 function ktpl(c, kind) { const k = komCfg(c), t = (k.tpl || {})[kind]; if (t && t.length) return t; return KTPLD[kind].map(([id, title, who]) => ({ id, title, who: who || 'team', assignee: who ? '' : ((k.steps || {})[KROLE[id]] || '') })); }
 const jTick = (s, tk) => tk ? Object.assign(s, { done: true, ticked: !tk.pre, by: tk.by, at: tk.at, behalf: !!tk.behalf, fr: tk.for || '', pre: !!tk.pre, via: '' }) : s;
@@ -2722,12 +2733,13 @@ const jCur = steps => steps.find(z => !z.done && !z.skipped);
 function evSteps(c, e) {
   const st = e.status, past = ['proposed', 'counter', 'confirmed', 'done'].includes(st), t = e.ticks || {};
   const tr = e.film === false, base = e.steps && e.steps.length ? e.steps : ktpl(c, 'visit'), arr = (base.find(z => z.id === 'times') || {}).assignee || '';
-  return jMark(base.filter(z => !(tr && z.id === 'mgr')).map(z => { const s = Object.assign({}, z, { done: false, by: '', at: '', behalf: false, fr: '', auto: true }); // a treatment-only visit has no on-site manager: that step drops out
+  const bo = base.slice(), im = bo.findIndex(z => z.id === 'mgr'), io = bo.findIndex(z => z.id === 'outlet'); if (im > -1 && io > im) { const [mg] = bo.splice(im, 1); bo.splice(bo.findIndex(z => z.id === 'outlet') + 1, 0, mg); } // the manager is confirmed after the client confirms
+  return jMark(bo.filter(z => !(tr && z.id === 'mgr')).map(z => { const s = Object.assign({}, z, { done: false, by: '', at: '', behalf: false, fr: '', auto: true }); // a treatment-only visit has no on-site manager: that step drops out
     if (tr && z.id === 'inform' && z.title === 'Inform the KOM and on-site manager') s.title = 'Inform the KOM';
     if (z.id === 'times') s.done = past;
-    else if (z.id === 'mgr') s.done = e.film === false || (!!e.manager && past);
+    else if (z.id === 'mgr') { s.done = e.film === false || !!e.mgrOk || (!e.mgrAsk && !!e.manager && ['confirmed', 'done'].includes(st)); if (e.mgrOk) Object.assign(s, { by: e.mgrOk.by, at: e.mgrOk.at }); if (s.done && e.manager) s.title = s.title.replace(/^Confirm which team member is the on-site manager$/, 'On-site manager: ' + ((S.team.find(m => m.id === e.manager) || {}).name || 'confirmed')); }
     else if (z.id === 'outlet') { s.done = ['confirmed', 'done'].includes(st); if (s.done) Object.assign(s, { by: e.confirmedBy || '', at: e.confirmedAt || '', behalf: !!e.confirmedBehalf, fr: e.confirmedFor || '' }); }
-    else if (z.id === 'inform') s.done = !!(e.sent || {}).conf || st === 'done' || (st === 'confirmed' && !!e.date && e.date < TODAY); // once the day has passed, there is no one left to inform
+    else if (z.id === 'inform') s.done = !!(e.sent || {}).conf || !!(e.invite && !e.invite.cancelled) || st === 'done' || (st === 'confirmed' && !!e.date && e.date < TODAY); // once the day has passed, there is no one left to inform
     else if (z.id === 'visit') { s.done = st === 'done'; s.assignee = tr ? (z.assignee || arr) : e.manager || z.assignee; if (tr && z.title === 'Complete the visit') s.title = 'Complete the visit (treatment only)'; if (!tr && !e.manager && !s.done) s.noMgr = true; }
     else s.auto = false;
     return jTick(s, t[z.id]); }));
@@ -2782,7 +2794,8 @@ function jStepList(c, steps, tg) {
 }
 function jStatus(e, steps) {
   if (e.status !== 'confirmed') return VST[e.status] || ['', ''];
-  const inf = steps.find(z => z.id === 'inform');
+  const inf = steps.find(z => z.id === 'inform'), mg = steps.find(z => z.id === 'mgr');
+  if (mg && !mg.done && e.mgrAsk) return ['Outlet confirmed · on-site manager to confirm', 'gold'];
   return inf && !inf.done ? ['Outlet confirmed · KOM not told yet', 'gold'] : ['Booked · ' + (e.film === false ? 'KOM informed' : 'KOM and manager informed'), 'info'];
 }
 function apptCard(c, e) {
@@ -3573,6 +3586,7 @@ function render() {
   if (S.modal && S.modal.kind === 'link') overlay += linkDrawer();
   if (S.modal && S.modal.kind === 'exp') overlay += expModal(S.modal);
   if (S.modal && S.modal.kind === 'qifund' && isAdmin()) overlay += '<div class="modal" data-a="close-bg-modal"><div class="sheet stack" style="max-width:460px"><div class="row between"><h2 style="margin:0">Funds account · ' + esc(S.modal.no) + '</h2><button class="iconbtn" data-a="close-modal" aria-label="Close">' + I('x') + '</button></div>' + qiFundField(S.modal.fund) + '<div class="row">' + btn('Save', 'qi-fund-save') + btn('Cancel', 'close-modal', {}, 'quiet') + '</div></div></div>';
+  if (S.modal && S.modal.kind === 'mgrpick' && S.role !== 'client') overlay += mgrPickModal(S.modal);
   if (S.modal && isAdmin()) { const fm = { fundtx: fundTxModal, fundview: fundViewModal, fundopen: fundOpenModal, fundexp: fundExportModal }[S.modal.kind]; if (fm) overlay += fm(S.modal); }
   if (S.modal && S.modal.kind === 'ev') overlay += evModal(S.modal);
   if (S.modal && S.modal.kind === 'kmsg') overlay += kmEditor(S.modal);
@@ -4511,6 +4525,15 @@ const ACT = {
     await waTo(kd.phone, komMsg(c, e, 'd2'), kd.name); const r = await api('ev-sent', { id: e.id, step: 'd2', expected: val('kd-exp'), note: val('kd-note') }, { cid: c.id, msg: 'Saved.' }); if (r) S.modal = null; },
   'kv-report'(d) { S.modal = { kind: 'krep', cid: d.cid, id: d.id }; },
   async 'kr-save'() { const M = S.modal, r = await api('ev-report', { id: M.id, r: { arrived: val('kr-arrived'), shot: val('kr-shot'), notes: val('kr-notes'), link: val('kr-link') } }, { cid: M.cid, msg: 'Report saved. The visit is done.' }); if (r) S.modal = null; },
+  'kv-mgr'(d) { S.modal = { kind: 'mgrpick', cid: d.cid, id: d.id }; },
+  async 'mgr-save'(d) { const M = S.modal || {}, mid = val('mp-who'); if (!mid) return toast('Choose the team member.');
+    const r = await api('ev-mgr', { id: M.id, manager: mid }, { cid: M.cid }); if (!r) return; S.modal = null; const o = r.out || {};
+    toast('On-site manager confirmed.' + (o.sent ? ' Calendar invite sent to ' + o.to.length + ' ' + (o.to.length === 1 ? 'person' : 'people') + '.' : '') + ((o.missing || []).length ? ' Not sent to: ' + o.missing.join(', ') + '.' : '')); },
+  async 'kv-invite'(d) { const c = S.clients.find(z => z.id === d.cid), e = c && (c.events || []).find(z => z.id === d.id); if (!e) return 'skip';
+    const again = e.invite && !e.invite.cancelled;
+    if (!confirm((again ? 'Send the calendar invite again?' : 'Send a calendar invite for this visit?') + '\n\nIt goes to the KOM, the on-site manager, the client and projects@gioia.asia. If the date, time, outlet or manager changes later, they get the update; if the visit is cancelled or removed, it comes off their calendars.')) return 'skip';
+    const r = await api('ev-invite', { id: d.id }, { cid: d.cid }); if (!r) return;
+    const o = r.out || {}; toast('Calendar invite sent to ' + (o.to || []).length + ' ' + ((o.to || []).length === 1 ? 'person' : 'people') + '.' + ((o.missing || []).length ? ' Not sent to: ' + o.missing.join(', ') + '.' : '')); },
   'kv-more'(d) { S.modal = { kind: 'kvmore', cid: d.cid, id: d.id }; },
   async 'kv-mark'(d) { if (d.s === 'cancelled' && !confirm('Cancel this visit?')) return 'skip'; const r = await api('ev-mark', { id: d.id, status: d.s }, { cid: d.cid, msg: { done: 'Marked as done.', hold: 'On hold.', cancelled: 'Visit cancelled.', confirmed: 'Booked again.', noshow: 'Marked as a no-show.' }[d.s] }); if (r) S.modal = null; },
   'kv-showc'() { S.showCancelled = !S.showCancelled; },
